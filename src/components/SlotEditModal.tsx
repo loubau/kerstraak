@@ -1,0 +1,303 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  X,
+  Search,
+  Sparkles,
+  Leaf,
+  Check,
+  Wine,
+  ExternalLink,
+  ChefHat,
+  Pin,
+} from "lucide-react";
+import { CourseSlot, KerstraakState, MealPlan, Recipe } from "@/lib/types";
+import { rankRecipesForSlot } from "@/lib/scoring";
+
+interface SlotEditModalProps {
+  state: KerstraakState;
+  meal: MealPlan;
+  slot: CourseSlot | null;
+  allRecipes: Recipe[];
+  onClose: () => void;
+  onSelectRecipe: (recipeId: string | null) => void;
+  onAssignChef: (chefName: string | null) => void;
+  onToggleFixed: (recipeId: string) => void;
+}
+
+const CORE_CHEFS = ["Lou", "Ies", "Tom", "Maxim", "Fiona", "Leonie", "Samen"];
+
+export function SlotEditModal({
+  state,
+  meal,
+  slot,
+  allRecipes,
+  onClose,
+  onSelectRecipe,
+  onAssignChef,
+  onToggleFixed,
+}: SlotEditModalProps) {
+  const [query, setQuery] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "voted" | "2026" | "archive">("all");
+
+  const ranked = useMemo(() => {
+    if (!slot) return [];
+    const allRanked = rankRecipesForSlot(state, meal, slot, allRecipes);
+    const q = query.trim().toLowerCase();
+    const fixedSet = new Set(state.fixedRecipeIds || []);
+
+    return allRanked.filter((rec) => {
+      const r = rec.recipe;
+      const rv = state.votes?.[r.id] || {};
+      const ups = Object.values(rv).filter((v) => v === 1).length;
+      if (sourceFilter === "voted" && !fixedSet.has(r.id) && ups === 0 && !r.isUserSuggestion) {
+        return false;
+      }
+      if (sourceFilter === "2026" && !r.isNew2026 && !r.isSignatureAnchor && !r.isUserSuggestion) {
+        return false;
+      }
+      if (sourceFilter === "archive" && (r.isNew2026 || r.isSignatureAnchor || r.isUserSuggestion)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.chefSource.toLowerCase().includes(q) ||
+        r.styleTags.some((t) => t.toLowerCase().includes(q)) ||
+        r.winePairing.primary.toLowerCase().includes(q)
+      );
+    });
+  }, [state, meal, slot, allRecipes, query, sourceFilter]);
+
+  if (!slot) return null;
+
+  const leonieAttending = meal.guests.some((g) => g.toLowerCase() === "leonie");
+  const currentRecipe = slot.recipeId
+    ? allRecipes.find((r) => r.id === slot.recipeId) || null
+    : null;
+  const isCurrentFixed = currentRecipe
+    ? (state.fixedRecipeIds || []).includes(currentRecipe.id)
+    : false;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 sm:p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-[90vh] sm:h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E5DBC9] bg-[#FAF7F2] shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#E5DBC9] bg-white px-5 py-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#7C2332]">
+              {meal.title} · {slot.label}
+            </p>
+            <h3 className="font-serif text-xl font-semibold text-[#1E1C1A]">
+              Gerecht &amp; kok kiezen
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full p-2 text-[#6B6156] hover:bg-[#EFE8DC]"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Chef Assignment & Fixed Strip */}
+        <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-5 py-3 space-y-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5147] mr-1">
+              <ChefHat className="h-3.5 w-3.5" /> Wie maakt dit:
+            </span>
+            {CORE_CHEFS.map((chef) => {
+              const active = slot.assignedChef === chef;
+              return (
+                <button
+                  key={chef}
+                  type="button"
+                  onClick={() => onAssignChef(active ? null : chef)}
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-[#1B3A2D] text-white"
+                      : "bg-white border border-[#DED4C4] text-[#5A5147] hover:border-[#1B3A2D]"
+                  }`}
+                >
+                  {chef}
+                </button>
+              );
+            })}
+          </div>
+
+          {currentRecipe && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5DBC9] bg-white px-3 py-2 text-xs">
+              <div className="min-w-0 truncate">
+                <span className="text-[#8C8073]">Huidig: </span>
+                <strong className="text-[#1E1C1A]">{currentRecipe.name}</strong>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onToggleFixed(currentRecipe.id)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                    isCurrentFixed
+                      ? "bg-[#B88A38] text-white"
+                      : "bg-[#F3EDE2] text-[#6B6156] hover:bg-[#EAE1D2]"
+                  }`}
+                >
+                  <Pin className="h-3 w-3" /> {isCurrentFixed ? "Vast" : "Vastzetten"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectRecipe(null)}
+                  className="rounded-lg px-2 py-1 text-[11px] font-medium text-[#7C2332] hover:bg-[#7C2332]/10"
+                >
+                  Leegmaken
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Search & Filters */}
+        <div className="border-b border-[#EFE8DC] bg-white px-5 py-3 space-y-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8073]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Zoek op gerecht, Fallow, Chinees, wijn, chef..."
+              className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            {(
+              [
+                { id: "all", label: "Beste match" },
+                { id: "voted", label: "Vast & 👍 gestemd" },
+                { id: "2026", label: "Nieuw 2026" },
+                { id: "archive", label: "Archief '21–'25" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setSourceFilter(f.id)}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  sourceFilter === f.id
+                    ? "bg-[#1B3A2D] text-white"
+                    : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Ranked Candidate List */}
+        <div className="flex-1 overflow-y-auto divide-y divide-[#EFE8DC] bg-white">
+          {ranked.map((rec, idx) => {
+            const { recipe, reasons } = rec;
+            const isSelected = recipe.id === slot.recipeId;
+            const leonieFlag =
+              leonieAttending &&
+              (recipe.containsFishSeafood || recipe.containsOrganMeat);
+
+            return (
+              <div
+                key={recipe.id}
+                onClick={() => {
+                  onSelectRecipe(recipe.id);
+                  onClose();
+                }}
+                className={`flex items-start justify-between gap-3 px-5 py-3.5 cursor-pointer transition-colors hover:bg-[#FAF7F2] ${
+                  isSelected ? "bg-[#1B3A2D]/[0.06]" : ""
+                }`}
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {idx < 3 && !query && sourceFilter === "all" && (
+                      <Sparkles className="h-3.5 w-3.5 text-[#B88A38] shrink-0" />
+                    )}
+                    <span className="font-medium text-sm text-[#1E1C1A]">
+                      {recipe.name}
+                    </span>
+                    {recipe.isVegetarian && (
+                      <Leaf className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                    )}
+                    {leonieFlag && (
+                      <span className="rounded bg-[#F3ECE0] px-1.5 py-0.5 text-[10px] font-medium text-[#7A6238]">
+                        {recipe.containsOrganMeat ? "orgaan" : "vis"} · Leonie
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#7A6F63]">
+                    <span>{recipe.chefSource}</span>
+                    {!recipe.winePairing.primary.startsWith("Volgt het") && (
+                      <span className="inline-flex items-center gap-1 text-[#7C2332]">
+                        <Wine className="h-3 w-3" /> {recipe.winePairing.primary}
+                      </span>
+                    )}
+                    {recipe.sourceUrl && (
+                      <a
+                        href={recipe.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-0.5 text-[#1B3A2D] underline underline-offset-2"
+                      >
+                        Bron <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                  </div>
+
+                  {reasons.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {reasons.map((r, i) => (
+                        <span
+                          key={i}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            r.type === "good"
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200/70"
+                              : "bg-[#F5EFE5] text-[#7A6238] border border-[#E2D6C1]"
+                          }`}
+                        >
+                          {r.text}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="shrink-0 pt-0.5">
+                  {isSelected ? (
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#1B3A2D] text-white">
+                      <Check className="h-3.5 w-3.5" />
+                    </span>
+                  ) : (
+                    <span className="rounded-lg border border-[#DED4C4] px-2.5 py-1 text-xs font-medium text-[#5A5147]">
+                      Kies
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {ranked.length === 0 && (
+            <div className="p-8 text-center text-sm text-[#8C8073]">
+              Geen passende gerechten gevonden.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

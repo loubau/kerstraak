@@ -1,0 +1,119 @@
+export type CourseType =
+  | "hapje"
+  | "amuse"
+  | "voor"
+  | "soep"
+  | "tussen"
+  | "spoom"
+  | "hoofd"
+  | "bij"
+  | "ontbijt"
+  | "na";
+
+export type StoreCategory =
+  | "Groente & Fruit"
+  | "Vlees & Gevogelte"
+  | "Vis & Zeevruchten"
+  | "Zuivel & Kaas"
+  | "Bakkerij & Brood"
+  | "Aziatische Toko"
+  | "Kruideniers & Conserven"
+  | "Drank & Wijn";
+
+export interface Ingredient {
+  item: string;
+  amount: number | null;
+  unit: string;
+  category: StoreCategory;
+  note?: string;
+}
+
+export interface WinePairing {
+  primary: string;
+  alternatives: string[];
+  notes: string;
+  bottlesPer6Guests?: number;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  courses: CourseType[];
+  yearsUsed: number[];
+  isNew2026?: boolean;
+  isUserSuggestion?: boolean;
+  suggestedBy?: string;
+  chefSource: string;
+  sourceUrl?: string;
+  imageUrl?: string;
+  bookReference?: string;
+  verifiedStatus: "verified" | "estimated";
+  needsBookPhoto?: boolean;
+  styleTags: string[];
+  servings: number;
+  prepAhead?: string;
+  chefTip: string;
+  containsFishSeafood: boolean;
+  containsOrganMeat: boolean;
+  isVegetarian: boolean;
+  isSignatureAnchor?: boolean;
+  ingredients: Ingredient[];
+  steps: string[];
+  winePairing: WinePairing;
+}
+
+export type MealId =
+  | "kerstavond"
+  | "kerstdag1_brunch"
+  | "kerstdag1_diner"
+  | "kerstdag2_ontbijt"
+  | "kerstdag2_diner";
+
+export interface CourseSlot {
+  id: string;
+  label: string;
+  allowedCourses: CourseType[];
+  recipeId: string | null;
+  assignedChef?: string | null; // Who is in charge of cooking this dish
+  note?: string;
+}
+
+export interface MealPlan {
+  id: MealId;
+  title: string;
+  shortTitle?: string;
+  subtitle: string;
+  dateLabel: string;
+  vibe: string;
+  isBuffet?: boolean;
+  guests: string[];
+  slots: CourseSlot[];
+  notes: string;
+}
+
+export type VoteValue = 1 | -1;
+
+export interface KerstraakState {
+  year: number;
+  allGuests: string[];
+  meals: MealPlan[];
+  /** recipeId -> { [guestName]: 1 (thumbs up) | -1 (thumbs down) } */
+  votes: Record<string, Record<string, VoteValue>>;
+  /** recipeIds marked as fixed / "a given" for 2026 */
+  fixedRecipeIds: string[];
+  checkedShoppingItems: Record<string, boolean>;
+  pantryItems: Record<string, boolean>;
+  customRecipes: Recipe[];
+  updatedAt: string;
+}
+
+export interface AggregatedShoppingItem {
+  key: string;
+  item: string;
+  category: StoreCategory;
+  totalAmount: number | null;
+  unit: string;
+  displayAmount: string;
+  usedIn: { mealTitle: string; recipeName: string; guestCount: number }[];
+  notes: string[];
+}
