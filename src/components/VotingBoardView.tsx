@@ -14,12 +14,13 @@ import {
   X,
   Camera,
 } from "lucide-react";
-import { CourseType, KerstraakState, Recipe, VoteValue } from "@/lib/types";
+import { CourseType, KerstraakState, MealId, Recipe, VoteValue } from "@/lib/types";
 import { COURSE_LABELS, PHOTO_SHORTLIST } from "@/data/recipes";
 import {
   getCourseCoverage,
   rankRecipesForVotingPool,
 } from "@/lib/scoring";
+import { compressRecipePhoto } from "@/lib/image-upload";
 import { DishThumb } from "./DishThumb";
 
 interface VotingBoardViewProps {
@@ -28,6 +29,7 @@ interface VotingBoardViewProps {
   currentUser: string;
   onVote: (recipeId: string, value: VoteValue) => void;
   onToggleFixed: (recipeId: string) => void;
+  onSetTentativeDay: (recipeId: string, mealId: MealId | null) => void;
   onAddSuggestion: (recipe: Recipe) => void;
   onInspectRecipe: (recipe: Recipe) => void;
 }
@@ -51,14 +53,16 @@ export function VotingBoardView({
   currentUser,
   onVote,
   onToggleFixed,
+  onSetTentativeDay,
   onAddSuggestion,
   onInspectRecipe,
 }: VotingBoardViewProps) {
   const [query, setQuery] = useState("");
   const [bucketFilter, setBucketFilter] = useState<string>("all");
-  const [styleFilter, setStyleFilter] = useState<
-    "all" | "voted" | "fallow" | "chinese" | "2026" | "archive"
-  >("all");
+  const [onlyVoted, setOnlyVoted] = useState(false);
+  const [onlyVeg, setOnlyVeg] = useState(false);
+  const [onlyAsianFusion, setOnlyAsianFusion] = useState(false);
+  const [eraFilter, setEraFilter] = useState<"all" | "2026" | "archive">("all");
   const [showSuggestModal, setShowSuggestModal] = useState(false);
   const [showPhotoShortlist, setShowPhotoShortlist] = useState(false);
 
@@ -68,6 +72,8 @@ export function VotingBoardView({
   const [newNote, setNewNote] = useState("");
   const [newCourses, setNewCourses] = useState<CourseType[]>(["voor"]);
   const [newIsVeg, setNewIsVeg] = useState(false);
+  const [newPhotos, setNewPhotos] = useState<string[]>([]);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const coverage = useMemo(
     () => getCourseCoverage(state, allRecipes),
@@ -91,27 +97,24 @@ export function VotingBoardView({
       ) {
         return false;
       }
-      if (styleFilter === "voted" && !item.isFixed && item.upvoters.length === 0 && !r.isUserSuggestion) {
+      if (onlyVoted && !item.isFixed && item.upvoters.length === 0 && !r.isUserSuggestion) {
+        return false;
+      }
+      if (onlyVeg && !r.isVegetarian) {
         return false;
       }
       if (
-        styleFilter === "fallow" &&
-        !r.chefSource.toLowerCase().includes("fallow")
-      ) {
-        return false;
-      }
-      if (
-        styleFilter === "chinese" &&
+        onlyAsianFusion &&
         !r.styleTags.some((t) =>
           /chinees|aziatisch|fusion|japans/i.test(t)
         )
       ) {
         return false;
       }
-      if (styleFilter === "2026" && !r.isNew2026 && !r.isUserSuggestion) {
+      if (eraFilter === "2026" && !r.isNew2026 && !r.isUserSuggestion) {
         return false;
       }
-      if (styleFilter === "archive" && (r.isNew2026 || r.isUserSuggestion)) {
+      if (eraFilter === "archive" && (r.isNew2026 || r.isUserSuggestion)) {
         return false;
       }
       if (!q) return true;
@@ -123,7 +126,7 @@ export function VotingBoardView({
         r.yearsUsed.some((y) => String(y).includes(q))
       );
     });
-  }, [ranked, coverage, bucketFilter, styleFilter, query]);
+  }, [ranked, coverage, bucketFilter, onlyVoted, onlyVeg, onlyAsianFusion, eraFilter, query]);
 
   function toggleNewCourse(c: CourseType) {
     setNewCourses((prev) =>
@@ -133,6 +136,23 @@ export function VotingBoardView({
           : prev
         : [...prev, c]
     );
+  }
+
+  async function handlePhotoFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingPhoto(true);
+    try {
+      const compressed = await Promise.all(
+        files.slice(0, 4).map((f) => compressRecipePhoto(f))
+      );
+      setNewPhotos((prev) => [...prev, ...compressed].slice(0, 4));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
   }
 
   function handleCreateSuggestion(e: React.FormEvent) {
@@ -149,6 +169,8 @@ export function VotingBoardView({
       suggestedBy: currentUser,
       chefSource: `Voorstel van ${currentUser}`,
       sourceUrl: newUrl.trim() || undefined,
+      imageUrl: newPhotos[0] || undefined,
+      bookPhotos: newPhotos.length > 0 ? newPhotos : undefined,
       verifiedStatus: "estimated",
       styleTags: ["Eigen idee", "2026"],
       servings: 6,
@@ -157,7 +179,7 @@ export function VotingBoardView({
       containsOrganMeat: false,
       isVegetarian: newIsVeg,
       ingredients: [],
-      steps: newNote.trim() ? [newNote.trim()] : ["Zie bronlink of overleg met de groep."],
+      steps: newNote.trim() ? [newNote.trim()] : ["Zie boekfoto of bronlink."],
       winePairing: {
         primary: "Nog te bepalen",
         alternatives: [],
@@ -170,6 +192,7 @@ export function VotingBoardView({
     setNewNote("");
     setNewCourses(["voor"]);
     setNewIsVeg(false);
+    setNewPhotos([]);
     setShowSuggestModal(false);
   }
 
@@ -252,7 +275,7 @@ export function VotingBoardView({
           })}
         </div>
 
-        {/* Search & style filters */}
+        {/* Search & combinable filter pills */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center pt-1">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8073]" />
@@ -260,33 +283,70 @@ export function VotingBoardView({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Zoek op gerecht, Fallow, Chinees, Ottolenghi, wijn..."
+              placeholder="Zoek op gerecht, chef, ingrediënt of wijn..."
               className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm text-[#1E1C1A] placeholder-[#9B9083] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {(
-              [
-                { id: "all", label: "Slim gesorteerd" },
-                { id: "voted", label: "Vast & 👍" },
-                { id: "fallow", label: "Fallow" },
-                { id: "chinese", label: "Chinees / Fusion" },
-                { id: "archive", label: "Archief '21–'25" },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setStyleFilter(f.id)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  styleFilter === f.id
-                    ? "bg-[#7C2332] text-white"
-                    : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => setOnlyVoted((v) => !v)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                onlyVoted
+                  ? "bg-[#7C2332] text-white"
+                  : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+              }`}
+            >
+              Vast &amp; 👍
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyVeg((v) => !v)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                onlyVeg
+                  ? "bg-emerald-800 text-white"
+                  : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+              }`}
+            >
+              Vega
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyAsianFusion((v) => !v)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                onlyAsianFusion
+                  ? "bg-[#7C2332] text-white"
+                  : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+              }`}
+            >
+              Chinees / Fusion
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setEraFilter((e) => (e === "2026" ? "all" : "2026"))
+              }
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                eraFilter === "2026"
+                  ? "bg-[#1B3A2D] text-white"
+                  : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+              }`}
+            >
+              Nieuw &rsquo;26
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setEraFilter((e) => (e === "archive" ? "all" : "archive"))
+              }
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                eraFilter === "archive"
+                  ? "bg-[#1B3A2D] text-white"
+                  : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+              }`}
+            >
+              Archief &rsquo;21–&rsquo;25
+            </button>
           </div>
         </div>
 
@@ -449,6 +509,34 @@ export function VotingBoardView({
                 </div>
               </div>
 
+              {/* Tentative Day Picker (shown on fixed or upvoted dishes) */}
+              {(isFixed || upvoters.length > 0 || recipe.isUserSuggestion) && (
+                <div className="flex flex-wrap items-center gap-1 pt-1">
+                  <span className="text-[10px] font-semibold text-[#8C8073] mr-0.5">
+                    Voorlopige dag:
+                  </span>
+                  {state.meals.map((m) => {
+                    const active = state.tentativeDays?.[recipe.id] === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          onSetTentativeDay(recipe.id, active ? null : m.id)
+                        }
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                          active
+                            ? "bg-[#1B3A2D] text-white"
+                            : "bg-[#F5F1E8] text-[#6B6156] hover:bg-[#EAE1D2]"
+                        }`}
+                      >
+                        {m.shortTitle || m.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Bottom Vote Bar */}
               <div className="flex items-center justify-between gap-2 border-t border-[#F3EDE2] pt-2.5">
                 <div className="flex items-center gap-1.5">
@@ -594,6 +682,53 @@ export function VotingBoardView({
                 placeholder="Waarom lekker / met welke wijn of bijgerecht..."
                 className="w-full rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-sm focus:border-[#1B3A2D] focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#5A5147] mb-1">
+                Foto(&rsquo;s) van kookboekpagina of gerecht (optioneel, max 4)
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#C7B9A4] bg-white px-3 py-2.5 text-xs font-medium text-[#5A5147] hover:border-[#1B3A2D] hover:text-[#1B3A2D]">
+                <Camera className="h-4 w-4" />
+                <span>
+                  {uploadingPhoto
+                    ? "Foto verwerken..."
+                    : "Kies of maak foto uit kookboek"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePhotoFiles}
+                  className="hidden"
+                />
+              </label>
+              {newPhotos.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {newPhotos.map((src, idx) => (
+                    <div
+                      key={idx}
+                      className="relative h-16 w-16 overflow-hidden rounded-lg border border-[#DED4C4]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt={`Foto ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewPhotos((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="absolute right-0.5 top-0.5 rounded-full bg-black/65 p-0.5 text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <label className="inline-flex items-center gap-2 text-xs text-[#4A423A] cursor-pointer">

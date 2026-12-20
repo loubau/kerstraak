@@ -166,10 +166,12 @@ export function KerstraakApp() {
     [persistState]
   );
 
-  const allRecipes = useMemo(
-    () => [...ALL_RECIPES, ...(state.customRecipes || [])],
-    [state.customRecipes]
-  );
+  const allRecipes = useMemo(() => {
+    const overrides = state.recipeOverrides || {};
+    return [...ALL_RECIPES, ...(state.customRecipes || [])].map((r) =>
+      overrides[r.id] ? { ...r, ...overrides[r.id], id: r.id } : r
+    );
+  }, [state.customRecipes, state.recipeOverrides]);
   const recipeMap = useMemo(
     () => new Map(allRecipes.map((r) => [r.id, r])),
     [allRecipes]
@@ -217,6 +219,44 @@ export function KerstraakApp() {
         fixedRecipeIds: exists
           ? current.filter((id) => id !== recipeId)
           : [...current, recipeId],
+      };
+    });
+  }
+
+  function handleSetTentativeDay(recipeId: string, mealId: MealId | null) {
+    updateState((prev) => {
+      const nextDays = { ...(prev.tentativeDays || {}) };
+      if (!mealId) delete nextDays[recipeId];
+      else nextDays[recipeId] = mealId;
+      return { ...prev, tentativeDays: nextDays };
+    });
+  }
+
+  function handleAttachBookPhoto(recipeId: string, photoDataUrl: string) {
+    updateState((prev) => {
+      const customIdx = (prev.customRecipes || []).findIndex(
+        (r) => r.id === recipeId
+      );
+      if (customIdx >= 0) {
+        const nextCustom = [...(prev.customRecipes || [])];
+        const cur = nextCustom[customIdx];
+        nextCustom[customIdx] = {
+          ...cur,
+          imageUrl: cur.imageUrl || photoDataUrl,
+          bookPhotos: [...(cur.bookPhotos || []), photoDataUrl],
+        };
+        return { ...prev, customRecipes: nextCustom };
+      }
+      const prevOverride = prev.recipeOverrides?.[recipeId] || {};
+      return {
+        ...prev,
+        recipeOverrides: {
+          ...(prev.recipeOverrides || {}),
+          [recipeId]: {
+            ...prevOverride,
+            bookPhotos: [...(prevOverride.bookPhotos || []), photoDataUrl],
+          },
+        },
       };
     });
   }
@@ -468,6 +508,7 @@ export function KerstraakApp() {
             currentUser={currentUser}
             onVote={handleVote}
             onToggleFixed={handleToggleFixed}
+            onSetTentativeDay={handleSetTentativeDay}
             onAddSuggestion={handleAddSuggestion}
             onInspectRecipe={(recipe) =>
               setInspectedRecipe({ recipe, guestCount: recipe.servings })
@@ -958,9 +999,14 @@ export function KerstraakApp() {
       />
 
       <RecipeModal
-        recipe={inspectedRecipe?.recipe ?? null}
+        recipe={
+          inspectedRecipe
+            ? recipeMap.get(inspectedRecipe.recipe.id) || inspectedRecipe.recipe
+            : null
+        }
         guestCount={inspectedRecipe?.guestCount ?? 6}
         mealTitle={inspectedRecipe?.mealTitle}
+        onAttachBookPhoto={handleAttachBookPhoto}
         onClose={() => setInspectedRecipe(null)}
       />
 

@@ -712,35 +712,47 @@ export function getCourseCoverage(
     return fixedSet.has(r.id) || net > 0 || placedIds.has(r.id);
   });
 
-  return COVERAGE_BUCKETS.map((b) => {
+  // Assign each active dish to AT MOST ONE bucket (its primary course, or the most needed compatible bucket)
+  // so multi-course dishes are never double-counted across Voor + Tussen!
+  const bucketDefs = COVERAGE_BUCKETS.map((b) => {
     let neededSlots = 0;
     for (const m of state.meals) {
       for (const s of m.slots) {
-        if (s.allowedCourses.some((c) => b.courses.includes(c))) {
-          // Only count primary bucket match (first allowedCourse) so buffet slots don't inflate every bucket
-          if (b.courses.includes(s.allowedCourses[0])) {
-            neededSlots++;
-          }
+        if (b.courses.includes(s.allowedCourses[0])) {
+          neededSlots++;
         }
       }
     }
-    const coveredCount = activePool.filter((r) =>
-      r.courses.some((c) => b.courses.includes(c))
-    ).length;
+    return { ...b, neededSlots, coveredCount: 0 };
+  });
 
+  for (const r of activePool) {
+    const matchingBuckets = bucketDefs.filter((b) =>
+      r.courses.some((c) => b.courses.includes(c))
+    );
+    if (matchingBuckets.length === 0) continue;
+    // Prefer the bucket that matches r.courses[0] unless another matching bucket is still underoccupied
+    const primaryBucket =
+      matchingBuckets.find((b) => b.courses.includes(r.courses[0])) ||
+      matchingBuckets[0];
+    const underMatch = matchingBuckets.find(
+      (b) => b.coveredCount < b.neededSlots
+    );
+    const chosen =
+      primaryBucket.coveredCount < primaryBucket.neededSlots
+        ? primaryBucket
+        : underMatch || primaryBucket;
+    chosen.coveredCount += 1;
+  }
+
+  return bucketDefs.map((b) => {
     const status: "under" | "ok" | "over" =
-      coveredCount < neededSlots
+      b.coveredCount < b.neededSlots
         ? "under"
-        : coveredCount > neededSlots + 2
+        : b.coveredCount > b.neededSlots + 2
         ? "over"
         : "ok";
-
-    return {
-      ...b,
-      neededSlots,
-      coveredCount,
-      status,
-    };
+    return { ...b, status };
   });
 }
 

@@ -15,12 +15,14 @@ import {
 import { Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
 import { COURSE_LABELS } from "@/data/recipes";
+import { compressRecipePhoto } from "@/lib/image-upload";
 import { DishThumb } from "./DishThumb";
 
 interface RecipeModalProps {
   recipe: Recipe | null;
   guestCount: number;
   mealTitle?: string;
+  onAttachBookPhoto?: (recipeId: string, photoDataUrl: string) => void;
   onClose: () => void;
 }
 
@@ -28,11 +30,29 @@ export function RecipeModal({
   recipe,
   guestCount,
   mealTitle,
+  onAttachBookPhoto,
   onClose,
 }: RecipeModalProps) {
+  const [uploading, setUploading] = React.useState(false);
+
   if (!recipe) return null;
 
   const effectiveGuests = Math.max(1, guestCount || recipe.servings);
+
+  async function handleBookPhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !recipe || !onAttachBookPhoto) return;
+    setUploading(true);
+    try {
+      const dataUrl = await compressRecipePhoto(file);
+      onAttachBookPhoto(recipe.id, dataUrl);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
 
   return (
     <div
@@ -121,14 +141,57 @@ export function RecipeModal({
             </div>
           )}
 
-          {/* Book photo notice */}
-          {recipe.needsBookPhoto && (
-            <div className="flex items-start gap-3 rounded-xl border border-[#D9CCB8] bg-[#F3ECE0] p-3.5 text-sm text-[#4D443B]">
-              <Camera className="h-4 w-4 shrink-0 text-[#8A692C] mt-0.5" />
-              <div>
-                <span className="font-semibold">Boekreferentie ({recipe.bookReference}):</span>{" "}
-                Ingrediënten zijn nauwkeurig gereconstrueerd op basis van chef &amp; spreadsheet. Maak eventueel een foto van de pagina als jullie deze kiezen!
+          {/* Book photos section (uploaded book pages + upload button) */}
+          {(recipe.needsBookPhoto || (recipe.bookPhotos && recipe.bookPhotos.length > 0) || onAttachBookPhoto) && (
+            <div className="rounded-xl border border-[#D9CCB8] bg-[#F3ECE0] p-3.5 text-sm text-[#4D443B] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Camera className="h-4 w-4 shrink-0 text-[#8A692C] mt-0.5" />
+                  <div className="text-xs">
+                    {recipe.needsBookPhoto ? (
+                      <>
+                        <span className="font-semibold">Boekreferentie ({recipe.bookReference}):</span>{" "}
+                        upload gerust een foto van de pagina zodat iedereen het exacte boekrecept kan lezen.
+                      </>
+                    ) : (
+                      <span className="font-semibold">Kookboekfoto&rsquo;s</span>
+                    )}
+                  </div>
+                </div>
+                {onAttachBookPhoto && (
+                  <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#D9CCB8] px-2.5 py-1 text-xs font-semibold text-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors">
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>{uploading ? "Bezig..." : "Foto toevoegen"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleBookPhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                )}
               </div>
+
+              {recipe.bookPhotos && recipe.bookPhotos.length > 0 && (
+                <div className="grid grid-cols-2 gap-2">
+                  {recipe.bookPhotos.map((src, idx) => (
+                    <a
+                      key={idx}
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="overflow-hidden rounded-lg border border-[#D9CCB8] bg-white"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={src}
+                        alt={`Boekpagina ${idx + 1}`}
+                        className="h-40 w-full object-cover hover:scale-105 transition-transform"
+                      />
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

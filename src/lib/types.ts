@@ -46,6 +46,7 @@ export interface Recipe {
   chefSource: string;
   sourceUrl?: string;
   imageUrl?: string;
+  bookPhotos?: string[];
   bookReference?: string;
   verifiedStatus: "verified" | "estimated";
   needsBookPhoto?: boolean;
@@ -101,6 +102,10 @@ export interface KerstraakState {
   votes: Record<string, Record<string, VoteValue>>;
   /** recipeIds marked as fixed / "a given" for 2026 */
   fixedRecipeIds: string[];
+  /** Optional tentative day/meal tag per recipe on the voting board */
+  tentativeDays?: Record<string, MealId>;
+  /** Live overrides to any built-in recipe (editable via MCP or UI) */
+  recipeOverrides?: Record<string, Partial<Recipe>>;
   checkedShoppingItems: Record<string, boolean>;
   pantryItems: Record<string, boolean>;
   customRecipes: Recipe[];

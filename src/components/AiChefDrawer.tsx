@@ -287,6 +287,8 @@ export function AiChefDrawer({
                   "toggle_fixed_dish",
                   "get_shopping_list",
                   "add_custom_recipe",
+                  "update_recipe",
+                  "set_tentative_day",
                 ].map((t) => (
                   <span
                     key={t}

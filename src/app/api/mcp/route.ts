@@ -171,10 +171,62 @@ const MCP_TOOLS = [
         courses: { type: "array", items: { type: "string" } },
         chefSource: { type: "string" },
         sourceUrl: { type: "string" },
+        imageUrl: { type: "string" },
+        servings: { type: "number" },
+        prepAhead: { type: "string" },
         chefTip: { type: "string" },
         isVegetarian: { type: "boolean" },
+        ingredients: { type: "array", items: { type: "object" } },
+        steps: { type: "array", items: { type: "string" } },
+        winePairing: { type: "object" },
       },
       required: ["name", "courses"],
+    },
+  },
+  {
+    name: "update_recipe",
+    description:
+      "Past elk bestaand recept (ingebouwd of eigen voorstel) live aan: naam, gangen, ingrediënten, stappen, chefTip, prepAhead, wijnadvies, bronlink of foto. Slaat direct op in Supabase/state.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        recipeId: { type: "string", description: "ID van het aan te passen recept" },
+        name: { type: "string" },
+        courses: { type: "array", items: { type: "string" } },
+        servings: { type: "number" },
+        prepAhead: { type: "string" },
+        chefTip: { type: "string" },
+        sourceUrl: { type: "string" },
+        imageUrl: { type: "string" },
+        isVegetarian: { type: "boolean" },
+        containsFishSeafood: { type: "boolean" },
+        containsOrganMeat: { type: "boolean" },
+        ingredients: { type: "array", items: { type: "object" } },
+        steps: { type: "array", items: { type: "string" } },
+        winePairing: { type: "object" },
+      },
+      required: ["recipeId"],
+    },
+  },
+  {
+    name: "set_tentative_day",
+    description: "Zet of wist een voorlopige dag/maaltijd bij een gerecht op het stemmen-bord.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        recipeId: { type: "string" },
+        mealId: {
+          type: "string",
+          enum: [
+            "kerstavond",
+            "kerstdag1_brunch",
+            "kerstdag1_diner",
+            "kerstdag2_ontbijt",
+            "kerstdag2_diner",
+          ],
+        },
+      },
+      required: ["recipeId"],
     },
   },
 ];
@@ -285,7 +337,10 @@ export async function POST(request: Request) {
     const toolName = String(params.name || "");
     const args = (params.arguments || {}) as Record<string, unknown>;
     const { state } = await loadPersistedState(createDefaultState2026);
-    const allRecipes: Recipe[] = [...ALL_RECIPES, ...(state.customRecipes || [])];
+    const overrides = state.recipeOverrides || {};
+    const allRecipes: Recipe[] = [...ALL_RECIPES, ...(state.customRecipes || [])].map(
+      (r) => (overrides[r.id] ? { ...r, ...overrides[r.id], id: r.id } : r)
+    );
     const recipeMap = new Map(allRecipes.map((r) => [r.id, r]));
 
     if (toolName === "get_menu_2026") {
@@ -471,7 +526,7 @@ export async function POST(request: Request) {
     }
 
     if (toolName === "get_shopping_list") {
-      const list = buildShoppingList(state, ALL_RECIPES);
+      const list = buildShoppingList(state, allRecipes);
       return rpcOk(id, {
         content: [{ type: "text", text: JSON.stringify(list, null, 2) }],
       });
@@ -492,6 +547,7 @@ export async function POST(request: Request) {
           name: i.recipe.name,
           courses: i.recipe.courses,
           isFixed: i.isFixed,
+          tentativeDay: state.tentativeDays?.[i.recipe.id] || null,
           upvoters: i.upvoters,
           downvoters: i.downvoters,
           sharedIngredients: i.sharedIngredients,
@@ -570,20 +626,29 @@ export async function POST(request: Request) {
         suggestedBy: "AI / MCP",
         chefSource: String(args.chefSource || "Voorstel via MCP"),
         sourceUrl: args.sourceUrl ? String(args.sourceUrl) : undefined,
+        imageUrl: args.imageUrl ? String(args.imageUrl) : undefined,
         verifiedStatus: "estimated",
         styleTags: ["2026", "MCP Voorstel"],
-        servings: 6,
+        servings: typeof args.servings === "number" ? args.servings : 6,
+        prepAhead: args.prepAhead ? String(args.prepAhead) : undefined,
         chefTip: String(args.chefTip || "Toegevoegd via MCP."),
         containsFishSeafood: false,
         containsOrganMeat: false,
         isVegetarian: Boolean(args.isVegetarian),
-        ingredients: [],
-        steps: ["Zie bronlink of vul bereidingswijze aan."],
-        winePairing: {
-          primary: "Nog te bepalen",
-          alternatives: [],
-          notes: "Afstemmen op overige gangen.",
-        },
+        ingredients: Array.isArray(args.ingredients)
+          ? (args.ingredients as Recipe["ingredients"])
+          : [],
+        steps: Array.isArray(args.steps)
+          ? (args.steps as string[])
+          : ["Zie bronlink of vul bereidingswijze aan."],
+        winePairing:
+          args.winePairing && typeof args.winePairing === "object"
+            ? (args.winePairing as Recipe["winePairing"])
+            : {
+                primary: "Nog te bepalen",
+                alternatives: [],
+                notes: "Afstemmen op overige gangen.",
+              },
       };
       state.customRecipes = [newRecipe, ...(state.customRecipes || [])];
       await savePersistedState(state);
@@ -592,6 +657,70 @@ export async function POST(request: Request) {
           {
             type: "text",
             text: `Toegevoegd aan catalogus: ${newRecipe.name} (id: ${newRecipe.id}).`,
+          },
+        ],
+      });
+    }
+
+    if (toolName === "update_recipe") {
+      const rid = String(args.recipeId || "");
+      const existing = recipeMap.get(rid);
+      if (!existing) {
+        return rpcOk(id, {
+          isError: true,
+          content: [{ type: "text", text: `Recept '${rid}' niet gevonden.` }],
+        });
+      }
+      const patch: Partial<Recipe> = {};
+      if (typeof args.name === "string") patch.name = args.name;
+      if (Array.isArray(args.courses)) patch.courses = args.courses as CourseType[];
+      if (typeof args.servings === "number") patch.servings = args.servings;
+      if (typeof args.prepAhead === "string") patch.prepAhead = args.prepAhead;
+      if (typeof args.chefTip === "string") patch.chefTip = args.chefTip;
+      if (typeof args.sourceUrl === "string") patch.sourceUrl = args.sourceUrl;
+      if (typeof args.imageUrl === "string") patch.imageUrl = args.imageUrl;
+      if (typeof args.isVegetarian === "boolean") patch.isVegetarian = args.isVegetarian;
+      if (typeof args.containsFishSeafood === "boolean") patch.containsFishSeafood = args.containsFishSeafood;
+      if (typeof args.containsOrganMeat === "boolean") patch.containsOrganMeat = args.containsOrganMeat;
+      if (Array.isArray(args.ingredients)) patch.ingredients = args.ingredients as Recipe["ingredients"];
+      if (Array.isArray(args.steps)) patch.steps = args.steps as string[];
+      if (args.winePairing && typeof args.winePairing === "object") {
+        patch.winePairing = args.winePairing as Recipe["winePairing"];
+      }
+
+      const customIdx = (state.customRecipes || []).findIndex((r) => r.id === rid);
+      if (customIdx >= 0) {
+        state.customRecipes[customIdx] = { ...state.customRecipes[customIdx], ...patch, id: rid };
+      } else {
+        state.recipeOverrides = {
+          ...(state.recipeOverrides || {}),
+          [rid]: { ...(state.recipeOverrides?.[rid] || {}), ...patch },
+        };
+      }
+      await savePersistedState(state);
+      return rpcOk(id, {
+        content: [
+          {
+            type: "text",
+            text: `Recept '${patch.name || existing.name}' (${rid}) bijgewerkt!`,
+          },
+        ],
+      });
+    }
+
+    if (toolName === "set_tentative_day") {
+      const rid = String(args.recipeId || "");
+      const mealId = args.mealId ? (String(args.mealId) as MealId) : null;
+      const nextDays = { ...(state.tentativeDays || {}) };
+      if (!mealId) delete nextDays[rid];
+      else nextDays[rid] = mealId;
+      state.tentativeDays = nextDays;
+      await savePersistedState(state);
+      return rpcOk(id, {
+        content: [
+          {
+            type: "text",
+            text: `Voorlopige dag voor '${rid}' is nu: ${mealId || "(geen)"}.`,
           },
         ],
       });
