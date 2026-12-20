@@ -4,10 +4,20 @@ import path from "path";
 import { KerstraakState } from "./types";
 
 const STATE_ROW_ID = "kerst-2026";
+const REDIS_KEY = "kerstraak:state:2026";
 const LOCAL_STATE_PATH = path.join(process.cwd(), "data", "local-state.json");
 
 let cachedClient: SupabaseClient | null = null;
 let memoryFallback: KerstraakState | null = null;
+
+function getRedisRestConfig(): { url: string; token: string } | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (url && token) return { url: url.replace(/\/$/, ""), token };
+  return null;
+}
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -32,11 +42,53 @@ export function getSupabaseServerClient(): SupabaseClient | null {
   return cachedClient;
 }
 
+async function redisGetState(): Promise<KerstraakState | null> {
+  const cfg = getRedisRestConfig();
+  if (!cfg) return null;
+  const res = await fetch(`${cfg.url}/get/${encodeURIComponent(REDIS_KEY)}`, {
+    headers: { Authorization: `Bearer ${cfg.token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Redis GET failed: ${res.status}`);
+  const data = (await res.json()) as { result?: string | null };
+  if (!data.result) return null;
+  return JSON.parse(data.result) as KerstraakState;
+}
+
+async function redisSetState(state: KerstraakState): Promise<void> {
+  const cfg = getRedisRestConfig();
+  if (!cfg) return;
+  const res = await fetch(`${cfg.url}/set/${encodeURIComponent(REDIS_KEY)}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      "Content-Type": "text/plain",
+    },
+    body: JSON.stringify(state),
+  });
+  if (!res.ok) throw new Error(`Redis SET failed: ${res.status}`);
+}
+
 export async function loadPersistedState(
   defaultStateFactory: () => KerstraakState
 ): Promise<{ state: KerstraakState; storageMode: "supabase" | "local" }> {
-  const supabase = getSupabaseServerClient();
+  // 1. Upstash Redis / Vercel KV (1-click free storage inside Vercel!)
+  if (getRedisRestConfig()) {
+    try {
+      const existing = await redisGetState();
+      if (existing) {
+        return { state: existing, storageMode: "supabase" };
+      }
+      const initial = defaultStateFactory();
+      await redisSetState(initial);
+      return { state: initial, storageMode: "supabase" };
+    } catch (err) {
+      console.error("Redis read error, falling back:", err);
+    }
+  }
 
+  // 2. Supabase (works in a dedicated or shared existing free project)
+  const supabase = getSupabaseServerClient();
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -52,7 +104,6 @@ export async function loadPersistedState(
         };
       }
 
-      // First run: seed Supabase automatically
       const initial = defaultStateFactory();
       await supabase.from("kerstraak_state").upsert({
         id: STATE_ROW_ID,
@@ -65,7 +116,7 @@ export async function loadPersistedState(
     }
   }
 
-  // Local file fallback (works locally; uses in-memory on read-only serverless FS)
+  // 3. Local file fallback
   try {
     if (fs.existsSync(LOCAL_STATE_PATH)) {
       const raw = fs.readFileSync(LOCAL_STATE_PATH, "utf-8");
@@ -99,6 +150,15 @@ export async function savePersistedState(
     ...state,
     updatedAt: new Date().toISOString(),
   };
+
+  if (getRedisRestConfig()) {
+    try {
+      await redisSetState(nextState);
+      return { storageMode: "supabase" };
+    } catch (err) {
+      console.error("Redis write error:", err);
+    }
+  }
 
   const supabase = getSupabaseServerClient();
   if (supabase) {
