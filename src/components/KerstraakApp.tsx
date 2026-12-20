@@ -61,6 +61,8 @@ export function KerstraakApp() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("vote");
   const [activeMealId, setActiveMealId] = useState<MealId>("kerstavond");
   const [currentUser, setCurrentUser] = useState<string>("Lou");
+  const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [customUserName, setCustomUserName] = useState("");
   const [storageMode, setStorageMode] = useState<"supabase" | "local">("local");
   const [geminiEnabled, setGeminiEnabled] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
@@ -80,20 +82,28 @@ export function KerstraakApp() {
   const hydratedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Restore chosen identity from localStorage
+  // Restore chosen identity from localStorage; prompt on first visit!
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("kerstraak-user");
-      if (saved) setCurrentUser(saved);
+      if (saved) {
+        setCurrentUser(saved);
+      } else {
+        setShowIdentityModal(true);
+      }
     } catch {
-      // ignore
+      setShowIdentityModal(true);
     }
   }, []);
 
   function handleChangeUser(name: string) {
-    setCurrentUser(name);
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setCurrentUser(trimmed);
+    setShowIdentityModal(false);
+    setCustomUserName("");
     try {
-      window.localStorage.setItem("kerstraak-user", name);
+      window.localStorage.setItem("kerstraak-user", trimmed);
     } catch {
       // ignore
     }
@@ -1017,6 +1027,69 @@ export function KerstraakApp() {
         allRecipes={allRecipes}
         geminiEnabled={geminiEnabled}
       />
+
+      {/* First-visit "Wie ben jij?" identity picker popup */}
+      {showIdentityModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-md rounded-3xl border border-[#E5DBC9] bg-[#FAF7F2] p-6 shadow-2xl space-y-5">
+            <div className="text-center space-y-1.5">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1B3A2D] text-[#E5C17B]">
+                <UtensilsCrossed className="h-5 w-5" />
+              </div>
+              <h2 className="font-serif text-2xl font-semibold text-[#1E1C1A]">
+                Welkom bij Kerstraak &rsquo;26
+              </h2>
+              <p className="text-xs text-[#6B6156]">
+                Kies even wie je bent voor het stemmen, ideeën voorstellen en de kookmodus (geen wachtwoord nodig).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-2">
+              {state.allGuests.map((guest) => (
+                <button
+                  key={guest}
+                  type="button"
+                  onClick={() => handleChangeUser(guest)}
+                  className="rounded-full border border-[#DED4C4] bg-white px-4 py-2 text-sm font-semibold text-[#1E1C1A] shadow-2xs hover:border-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-all"
+                >
+                  {guest}
+                </button>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!customUserName.trim()) return;
+                const name = customUserName.trim();
+                updateState((prev) => ({
+                  ...prev,
+                  allGuests: prev.allGuests.includes(name)
+                    ? prev.allGuests
+                    : [...prev.allGuests, name],
+                }));
+                handleChangeUser(name);
+              }}
+              className="flex items-center gap-2 border-t border-[#E5DBC9] pt-4"
+            >
+              <input
+                type="text"
+                value={customUserName}
+                onChange={(e) => setCustomUserName(e.target.value)}
+                placeholder="Staat je naam er niet bij? Typ hem hier..."
+                className="flex-1 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!customUserName.trim()}
+                className="rounded-xl bg-[#1B3A2D] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+              >
+                Doorgaan
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
