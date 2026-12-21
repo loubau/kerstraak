@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ThumbsUp,
   ThumbsDown,
@@ -13,12 +13,15 @@ import {
   Leaf,
   X,
   Camera,
+  ArrowUpDown,
+  ChevronRight,
 } from "lucide-react";
 import { CourseType, KerstraakState, MealId, Recipe, VoteValue } from "@/lib/types";
 import { COURSE_LABELS, PHOTO_SHORTLIST } from "@/data/recipes";
 import {
   getCourseCoverage,
   rankRecipesForVotingPool,
+  VotingPoolItem,
 } from "@/lib/scoring";
 import { compressRecipePhoto } from "@/lib/image-upload";
 import { DishThumb } from "./DishThumb";
@@ -80,16 +83,61 @@ export function VotingBoardView({
     [state, allRecipes]
   );
 
-  const ranked = useMemo(
+  // Compute fresh smart ranking, but NEVER jump cards live while the user is voting!
+  const freshRanked = useMemo(
     () => rankRecipesForVotingPool(state, allRecipes),
     [state, allRecipes]
   );
+
+  // Snapshot of recipe ID order — only updates on initial load or when user clicks "Herorden"
+  const [orderSnapshot, setOrderSnapshot] = useState<string[] | null>(null);
+  const [orderDirty, setOrderDirty] = useState(false);
+  const initializedRef = useRef(false);
+
+  // Capture initial order once recipes are available
+  const effectiveOrder = useMemo(() => {
+    if (orderSnapshot && orderSnapshot.length > 0) {
+      // Prepend any brand-new user suggestions so newly added ideas appear immediately at top
+      const snapSet = new Set(orderSnapshot);
+      const brandNew = freshRanked
+        .filter((i) => !snapSet.has(i.recipe.id))
+        .map((i) => i.recipe.id);
+      return [...brandNew, ...orderSnapshot];
+    }
+    return freshRanked.map((i) => i.recipe.id);
+  }, [orderSnapshot, freshRanked]);
+
+  function ensureSnapshotLocked() {
+    if (!initializedRef.current || !orderSnapshot) {
+      initializedRef.current = true;
+      setOrderSnapshot(freshRanked.map((i) => i.recipe.id));
+    }
+    setOrderDirty(true);
+  }
+
+  function handleManualReorder() {
+    initializedRef.current = true;
+    setOrderSnapshot(freshRanked.map((i) => i.recipe.id));
+    setOrderDirty(false);
+  }
+
+  const orderedItems = useMemo(() => {
+    const byId = new Map<string, VotingPoolItem>(
+      freshRanked.map((i) => [i.recipe.id, i])
+    );
+    const list: VotingPoolItem[] = [];
+    for (const id of effectiveOrder) {
+      const item = byId.get(id);
+      if (item) list.push(item);
+    }
+    return list;
+  }, [freshRanked, effectiveOrder]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const activeBucket = coverage.find((b) => b.id === bucketFilter);
 
-    return ranked.filter((item) => {
+    return orderedItems.filter((item) => {
       const r = item.recipe;
       if (
         activeBucket &&
@@ -97,7 +145,12 @@ export function VotingBoardView({
       ) {
         return false;
       }
-      if (onlyVoted && !item.isFixed && item.upvoters.length === 0 && !r.isUserSuggestion) {
+      if (
+        onlyVoted &&
+        !item.isFixed &&
+        item.upvoters.length === 0 &&
+        !r.isUserSuggestion
+      ) {
         return false;
       }
       if (onlyVeg && !r.isVegetarian) {
@@ -105,9 +158,7 @@ export function VotingBoardView({
       }
       if (
         onlyAsianFusion &&
-        !r.styleTags.some((t) =>
-          /chinees|aziatisch|fusion|japans/i.test(t)
-        )
+        !r.styleTags.some((t) => /chinees|aziatisch|fusion|japans/i.test(t))
       ) {
         return false;
       }
@@ -126,7 +177,16 @@ export function VotingBoardView({
         r.yearsUsed.some((y) => String(y).includes(q))
       );
     });
-  }, [ranked, coverage, bucketFilter, onlyVoted, onlyVeg, onlyAsianFusion, eraFilter, query]);
+  }, [
+    orderedItems,
+    coverage,
+    bucketFilter,
+    onlyVoted,
+    onlyVeg,
+    onlyAsianFusion,
+    eraFilter,
+    query,
+  ]);
 
   function toggleNewCourse(c: CourseType) {
     setNewCourses((prev) =>
@@ -174,7 +234,9 @@ export function VotingBoardView({
       verifiedStatus: "estimated",
       styleTags: ["Eigen idee", "2026"],
       servings: 6,
-      chefTip: newNote.trim() || `Voorgesteld door ${currentUser} — ingrediënten nog aan te vullen.`,
+      chefTip:
+        newNote.trim() ||
+        `Voorgesteld door ${currentUser} — ingrediënten nog aan te vullen.`,
       containsFishSeafood: false,
       containsOrganMeat: false,
       isVegetarian: newIsVeg,
@@ -197,23 +259,32 @@ export function VotingBoardView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Course Coverage Strip (Over/Under-occupied) */}
-      <div className="rounded-2xl border border-[#E5DBC9] bg-white p-4 shadow-xs space-y-3">
+    <div className="space-y-3.5">
+      {/* Compact Header, Coverage Strip & Filters */}
+      <div className="rounded-2xl border border-[#E5DBC9] bg-white p-3.5 sm:p-4 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-serif text-xl font-semibold text-[#1E1C1A]">
+          <div className="min-w-0">
+            <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#1E1C1A] leading-tight">
               Stemmen &amp; Ideeën
             </h2>
-            <p className="text-xs text-[#6B6156]">
-              Stem als <strong className="text-[#1B3A2D]">{currentUser}</strong> met 👍/👎, zet vaste gerechten vast met 📌 of voeg een eigen idee toe. Gesorteerd op stemmen, overlap &amp; wat het menu nog nodig heeft.
+            <p className="text-[11px] sm:text-xs text-[#6B6156]">
+              Stem als <strong className="text-[#1B3A2D]">{currentUser}</strong> · klik op een gerecht voor het recept. Lijst verspringt niet tijdens het stemmen.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {orderDirty && (
+              <button
+                type="button"
+                onClick={handleManualReorder}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#B88A38] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#9D732A] transition-colors"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" /> Herorden
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowPhotoShortlist((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DED4C4] bg-[#FAF7F2] px-3 py-2 text-xs font-medium text-[#5A5147] hover:bg-[#EFE8DC]"
+              className="inline-flex items-center gap-1 rounded-xl border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#5A5147] hover:bg-[#EFE8DC]"
             >
               <Camera className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Boekfoto&rsquo;s</span> ({PHOTO_SHORTLIST.length})
@@ -221,25 +292,25 @@ export function VotingBoardView({
             <button
               type="button"
               onClick={() => setShowSuggestModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3A2D] px-3.5 py-2 text-xs font-semibold text-[#FAF7F2] hover:bg-[#142D22] transition-colors"
+              className="inline-flex items-center gap-1 rounded-xl bg-[#1B3A2D] px-3 py-1.5 text-xs font-semibold text-[#FAF7F2] hover:bg-[#142D22] transition-colors"
             >
-              <Plus className="h-4 w-4" /> Eigen idee
+              <Plus className="h-3.5 w-3.5" /> Eigen idee
             </button>
           </div>
         </div>
 
         {/* Horizontal scrollable coverage pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1">
           <button
             type="button"
             onClick={() => setBucketFilter("all")}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
               bucketFilter === "all"
                 ? "bg-[#1B3A2D] text-white"
                 : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
             }`}
           >
-            Alle gangen ({allRecipes.length - 1})
+            Alle ({allRecipes.length - 1})
           </button>
           {coverage.map((b) => {
             const active = bucketFilter === b.id;
@@ -248,7 +319,7 @@ export function VotingBoardView({
                 key={b.id}
                 type="button"
                 onClick={() => setBucketFilter(active ? "all" : b.id)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium border transition-colors ${
                   active
                     ? "bg-[#1B3A2D] text-white border-[#1B3A2D]"
                     : b.status === "under"
@@ -260,7 +331,7 @@ export function VotingBoardView({
               >
                 <span>{b.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  className={`rounded-full px-1.5 text-[10px] font-bold ${
                     active
                       ? "bg-white/20 text-white"
                       : b.status === "under"
@@ -276,22 +347,22 @@ export function VotingBoardView({
         </div>
 
         {/* Search & combinable filter pills */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center pt-1">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8073]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8073]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Zoek op gerecht, chef, ingrediënt of wijn..."
-              className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm text-[#1E1C1A] placeholder-[#9B9083] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-1.5 pl-8 pr-3 text-xs sm:text-sm text-[#1E1C1A] placeholder-[#9B9083] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => setOnlyVoted((v) => !v)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 onlyVoted
                   ? "bg-[#7C2332] text-white"
                   : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -302,7 +373,7 @@ export function VotingBoardView({
             <button
               type="button"
               onClick={() => setOnlyVeg((v) => !v)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 onlyVeg
                   ? "bg-emerald-800 text-white"
                   : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -313,7 +384,7 @@ export function VotingBoardView({
             <button
               type="button"
               onClick={() => setOnlyAsianFusion((v) => !v)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 onlyAsianFusion
                   ? "bg-[#7C2332] text-white"
                   : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -326,7 +397,7 @@ export function VotingBoardView({
               onClick={() =>
                 setEraFilter((e) => (e === "2026" ? "all" : "2026"))
               }
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 eraFilter === "2026"
                   ? "bg-[#1B3A2D] text-white"
                   : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -339,7 +410,7 @@ export function VotingBoardView({
               onClick={() =>
                 setEraFilter((e) => (e === "archive" ? "all" : "archive"))
               }
-              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 eraFilter === "archive"
                   ? "bg-[#1B3A2D] text-white"
                   : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -347,11 +418,21 @@ export function VotingBoardView({
             >
               Archief &rsquo;21–&rsquo;25
             </button>
+            {!orderDirty && (
+              <button
+                type="button"
+                onClick={handleManualReorder}
+                title="Herorden op stemmen & overlap"
+                className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-xs font-medium text-[#6B6156] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
+              >
+                <ArrowUpDown className="h-3 w-3" /> Herorden
+              </button>
+            )}
           </div>
         </div>
 
         {showPhotoShortlist && (
-          <div className="rounded-xl border border-[#D9C7A3] bg-[#FBF6EC] p-3.5 space-y-2">
+          <div className="rounded-xl border border-[#D9C7A3] bg-[#FBF6EC] p-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-serif text-sm font-semibold text-[#5C4110]">
                 Boekfoto-shortlist ({PHOTO_SHORTLIST.length} pagina&rsquo;s)
@@ -381,8 +462,8 @@ export function VotingBoardView({
         )}
       </div>
 
-      {/* Dish Voting Cards */}
-      <div className="grid gap-3 md:grid-cols-2">
+      {/* Compact, Obviously Clickable Dish Tiles */}
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((item) => {
           const { recipe, isFixed, upvoters, downvoters } = item;
           const myVote = state.votes?.[recipe.id]?.[currentUser];
@@ -390,131 +471,107 @@ export function VotingBoardView({
           return (
             <div
               key={recipe.id}
-              className={`rounded-2xl border bg-white p-4 transition-all flex flex-col justify-between gap-3 ${
+              className={`group rounded-2xl border bg-white p-3 transition-all flex flex-col justify-between gap-2 ${
                 isFixed
-                  ? "border-[#B88A38] ring-1 ring-[#B88A38]/25 bg-[#FFFDF9]"
-                  : "border-[#E5DBC9] hover:border-[#1B3A2D]/35"
+                  ? "border-[#B88A38] ring-1 ring-[#B88A38]/20 bg-[#FFFDF9]"
+                  : "border-[#E5DBC9] hover:border-[#1B3A2D]/40 hover:shadow-xs"
               }`}
             >
-              <div className="space-y-2">
-                {/* Top row: tags + pin */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1">
-                    {isFixed && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#B88A38]/20 px-2 py-0.5 text-[10px] font-bold text-[#7E5A14]">
-                        <Pin className="h-2.5 w-2.5" /> Vast
-                      </span>
-                    )}
-                    {recipe.isUserSuggestion && (
-                      <span className="rounded-full bg-[#7C2332]/10 px-2 py-0.5 text-[10px] font-semibold text-[#7C2332]">
-                        Idee · {recipe.suggestedBy}
-                      </span>
-                    )}
-                    {recipe.courses.map((c) => (
-                      <span
-                        key={c}
-                        className="rounded-full bg-[#F3EDE2] px-2 py-0.5 text-[10px] font-medium text-[#5A5147]"
-                      >
-                        {COURSE_LABELS[c]}
-                      </span>
-                    ))}
-                    {recipe.isVegetarian && (
-                      <Leaf className="h-3.5 w-3.5 text-emerald-700" />
-                    )}
-                    {(recipe.containsFishSeafood || recipe.containsOrganMeat) && (
-                      <span className="rounded-full bg-[#F3ECE0] px-2 py-0.5 text-[10px] font-medium text-[#7A6238]">
-                        {recipe.containsOrganMeat ? "orgaan" : "vis"}
-                      </span>
-                    )}
-                  </div>
+              {/* Clickable main body -> opens RecipeModal */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onInspectRecipe(recipe)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onInspectRecipe(recipe);
+                  }
+                }}
+                className="cursor-pointer space-y-1.5"
+              >
+                <div className="flex items-start gap-2.5">
+                  {recipe.imageUrl && (
+                    <div className="shrink-0 overflow-hidden rounded-xl border border-[#E5DBC9]">
+                      <DishThumb
+                        src={recipe.imageUrl}
+                        alt={recipe.name}
+                        className="h-16 w-20 group-hover:scale-105 transition-transform duration-200"
+                      />
+                    </div>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => onToggleFixed(recipe.id)}
-                    title={isFixed ? "Haal van vast af" : "Zet vast als zekerheidje"}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
-                      isFixed
-                        ? "bg-[#B88A38] text-white"
-                        : "bg-[#F5F1E8] text-[#7A6F63] hover:bg-[#EAE1D2] hover:text-[#1E1C1A]"
-                    }`}
-                  >
-                    <Pin className="h-3 w-3" />
-                    <span className="hidden sm:inline">{isFixed ? "Vast" : "Vastzetten"}</span>
-                  </button>
-                </div>
-
-                {/* Title, Chef & Dish Photo */}
-                <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => onInspectRecipe(recipe)}
-                      className="text-left font-serif text-lg font-semibold text-[#1E1C1A] hover:text-[#1B3A2D] leading-snug"
-                    >
+                    {/* Compact course & status line */}
+                    <div className="flex flex-wrap items-center gap-1 mb-0.5">
+                      {isFixed && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#B88A38]/20 px-1.5 py-0.2 text-[9px] font-bold text-[#7E5A14]">
+                          <Pin className="h-2.5 w-2.5" /> Vast
+                        </span>
+                      )}
+                      {recipe.courses.slice(0, 2).map((c) => (
+                        <span
+                          key={c}
+                          className="rounded-full bg-[#F3EDE2] px-1.5 py-0.2 text-[9px] font-semibold text-[#5A5147]"
+                        >
+                          {COURSE_LABELS[c]}
+                        </span>
+                      ))}
+                      {recipe.isVegetarian && (
+                        <Leaf className="h-3 w-3 text-emerald-700" />
+                      )}
+                      {(recipe.containsFishSeafood ||
+                        recipe.containsOrganMeat) && (
+                        <span className="rounded-full bg-[#F3ECE0] px-1.5 py-0.2 text-[9px] font-medium text-[#7A6238]">
+                          {recipe.containsOrganMeat ? "orgaan" : "vis"}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="font-serif text-[15px] font-semibold text-[#1E1C1A] group-hover:text-[#1B3A2D] leading-snug line-clamp-2">
                       {recipe.name}
-                    </button>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#7A6F63]">
-                      <span>{recipe.chefSource}</span>
+                    </h3>
+
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#7A6F63] truncate">
+                      <span className="truncate">{recipe.chefSource}</span>
                       {recipe.sourceUrl && (
                         <a
                           href={recipe.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-0.5 font-medium text-[#1B3A2D] hover:text-[#7C2332] underline underline-offset-2"
+                          onClick={(e) => e.stopPropagation()}
+                          className="shrink-0 inline-flex items-center gap-0.5 font-medium text-[#1B3A2D] hover:text-[#7C2332] underline underline-offset-2"
                         >
-                          Bron / Video <ExternalLink className="h-3 w-3" />
+                          Bron <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       )}
                     </div>
                   </div>
-                  {recipe.imageUrl && (
-                    <button
-                      type="button"
-                      onClick={() => onInspectRecipe(recipe)}
-                      className="shrink-0 overflow-hidden rounded-xl border border-[#E5DBC9]"
-                    >
-                      <DishThumb
-                        src={recipe.imageUrl}
-                        alt={recipe.name}
-                        className="h-18 w-24 hover:scale-105 transition-transform duration-200"
-                      />
-                    </button>
-                  )}
                 </div>
 
-                {/* Wine + Overlap / Need pills */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {/* Compact overlap/need/wine pills */}
+                <div className="flex flex-wrap items-center gap-1">
                   {item.fillsNeededCourse && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF6EC] border border-[#E3CFA8] px-2 py-0.5 text-[10px] font-semibold text-[#7E5A14]">
-                      <Sparkles className="h-2.5 w-2.5" /> Nodig: {item.fillsNeededCourse}
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FBF6EC] border border-[#E3CFA8] px-1.5 py-0.2 text-[10px] font-medium text-[#7E5A14]">
+                      <Sparkles className="h-2.5 w-2.5" /> {item.fillsNeededCourse}
                     </span>
                   )}
                   {item.sharedWineLabel && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#7C2332]/10 px-2 py-0.5 text-[10px] font-medium text-[#7C2332]">
-                      <Wine className="h-2.5 w-2.5" /> Match: {item.sharedWineLabel}
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7C2332]/10 px-1.5 py-0.2 text-[10px] font-medium text-[#7C2332]">
+                      <Wine className="h-2.5 w-2.5" /> {item.sharedWineLabel}
                     </span>
                   )}
                   {item.sharedIngredients.length > 0 && (
-                    <span className="rounded-full bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
-                      Overlap: {item.sharedIngredients.slice(0, 3).join(", ")}
+                    <span className="rounded-full bg-emerald-50 border border-emerald-200/70 px-1.5 py-0.2 text-[10px] text-emerald-800 truncate max-w-full">
+                      Overlap: {item.sharedIngredients.slice(0, 2).join(", ")}
                     </span>
                   )}
-                  <span className="rounded-full bg-[#F5F1E8] px-2 py-0.5 text-[10px] text-[#6B6156]">
-                    {item.prepEase === "make-ahead"
-                      ? "Vooruit te maken"
-                      : item.prepEase === "oven-finish"
-                      ? "Oven-finish"
-                      : "Live afmaken"}
-                  </span>
                 </div>
               </div>
 
-              {/* Tentative Day Picker (shown on fixed or upvoted dishes) */}
+              {/* Tentative Day Picker (only when fixed or upvoted) */}
               {(isFixed || upvoters.length > 0 || recipe.isUserSuggestion) && (
-                <div className="flex flex-wrap items-center gap-1 pt-1">
-                  <span className="text-[10px] font-semibold text-[#8C8073] mr-0.5">
-                    Voorlopige dag:
-                  </span>
+                <div className="flex flex-wrap items-center gap-1 pt-0.5">
                   {state.meals.map((m) => {
                     const active = state.tentativeDays?.[recipe.id] === m.id;
                     return (
@@ -537,56 +594,73 @@ export function VotingBoardView({
                 </div>
               )}
 
-              {/* Bottom Vote Bar */}
-              <div className="flex items-center justify-between gap-2 border-t border-[#F3EDE2] pt-2.5">
-                <div className="flex items-center gap-1.5">
+              {/* Compact Bottom Vote + Pin + Open Recipe Row */}
+              <div className="flex items-center justify-between gap-1.5 border-t border-[#F3EDE2] pt-2">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => onVote(recipe.id, 1)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
+                    onClick={() => {
+                      ensureSnapshotLocked();
+                      onVote(recipe.id, 1);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                       myVote === 1
-                        ? "bg-[#1B3A2D] text-white shadow-2xs"
+                        ? "bg-[#1B3A2D] text-white"
                         : "bg-[#F3EDE2] text-[#4A423A] hover:bg-[#1B3A2D]/15"
                     }`}
                   >
-                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <ThumbsUp className="h-3 w-3" />
                     <span>{upvoters.length}</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => onVote(recipe.id, -1)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    onClick={() => {
+                      ensureSnapshotLocked();
+                      onVote(recipe.id, -1);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors ${
                       myVote === -1
-                        ? "bg-[#7C2332] text-white shadow-2xs"
+                        ? "bg-[#7C2332] text-white"
                         : "bg-[#F3EDE2] text-[#7A6F63] hover:bg-[#7C2332]/15"
                     }`}
                   >
-                    <ThumbsDown className="h-3.5 w-3.5" />
+                    <ThumbsDown className="h-3 w-3" />
                     {downvoters.length > 0 && <span>{downvoters.length}</span>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ensureSnapshotLocked();
+                      onToggleFixed(recipe.id);
+                    }}
+                    title={isFixed ? "Haal van vast af" : "Zet vast"}
+                    className={`inline-flex items-center rounded-lg p-1.5 transition-colors ${
+                      isFixed
+                        ? "bg-[#B88A38] text-white"
+                        : "bg-[#F5F1E8] text-[#8C8073] hover:text-[#1E1C1A]"
+                    }`}
+                  >
+                    <Pin className="h-3 w-3" />
                   </button>
                 </div>
 
-                <div className="min-w-0 flex-1 text-right text-[11px] text-[#7A6F63] truncate">
-                  {upvoters.length > 0 && (
-                    <span className="text-[#1B3A2D] font-medium">
-                      👍 {upvoters.join(", ")}
+                <div className="min-w-0 flex-1 flex items-center justify-end gap-1.5 text-[11px]">
+                  {(upvoters.length > 0 || downvoters.length > 0) && (
+                    <span className="truncate text-[#6B6156]">
+                      {upvoters.length > 0 && (
+                        <span className="text-[#1B3A2D] font-medium">
+                          {upvoters.join(", ")}
+                        </span>
+                      )}
                     </span>
                   )}
-                  {upvoters.length > 0 && downvoters.length > 0 && " · "}
-                  {downvoters.length > 0 && (
-                    <span className="text-[#7C2332]">
-                      👎 {downvoters.join(", ")}
-                    </span>
-                  )}
-                  {upvoters.length === 0 && downvoters.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onInspectRecipe(recipe)}
-                      className="text-[#8C8073] hover:text-[#1B3A2D] underline underline-offset-2"
-                    >
-                      Bekijk recept
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onInspectRecipe(recipe)}
+                    className="shrink-0 inline-flex items-center gap-0.5 font-semibold text-[#1B3A2D] hover:text-[#7C2332]"
+                  >
+                    Recept <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -603,7 +677,7 @@ export function VotingBoardView({
           <form
             onSubmit={handleCreateSuggestion}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-xl font-semibold text-[#1E1C1A]">
@@ -719,7 +793,9 @@ export function VotingBoardView({
                       <button
                         type="button"
                         onClick={() =>
-                          setNewPhotos((prev) => prev.filter((_, i) => i !== idx))
+                          setNewPhotos((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
                         }
                         className="absolute right-0.5 top-0.5 rounded-full bg-black/65 p-0.5 text-white"
                       >

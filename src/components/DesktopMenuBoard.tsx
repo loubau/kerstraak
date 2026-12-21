@@ -1,0 +1,527 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  GripVertical,
+  Search,
+  Pin,
+  ThumbsUp,
+  Users,
+  ChefHat,
+  Pencil,
+  X,
+  Plus,
+  Wine,
+} from "lucide-react";
+import {
+  CourseSlot,
+  CourseType,
+  KerstraakState,
+  MealId,
+  MealPlan,
+  Recipe,
+} from "@/lib/types";
+import { COURSE_LABELS } from "@/data/recipes";
+import { DishThumb } from "./DishThumb";
+
+interface DesktopMenuBoardProps {
+  state: KerstraakState;
+  allRecipes: Recipe[];
+  onDropRecipeToSlot: (mealId: MealId, slotId: string, recipeId: string) => void;
+  onMoveOrSwapSlot: (
+    fromMealId: MealId,
+    fromSlotId: string,
+    toMealId: MealId,
+    toSlotId: string
+  ) => void;
+  onClearSlot: (mealId: MealId, slotId: string) => void;
+  onToggleGuest: (mealId: MealId, guestName: string) => void;
+  onOpenSlotEdit: (mealId: MealId, slotId: string) => void;
+  onInspectRecipe: (recipe: Recipe, guestCount: number, mealTitle?: string) => void;
+  onAddSlotToMeal: (mealId: MealId, label: string, allowedCourses: CourseType[]) => void;
+}
+
+type DragPayload =
+  | { kind: "palette"; recipeId: string }
+  | { kind: "slot"; mealId: MealId; slotId: string; recipeId: string };
+
+export function DesktopMenuBoard({
+  state,
+  allRecipes,
+  onDropRecipeToSlot,
+  onMoveOrSwapSlot,
+  onClearSlot,
+  onToggleGuest,
+  onOpenSlotEdit,
+  onInspectRecipe,
+  onAddSlotToMeal,
+}: DesktopMenuBoardProps) {
+  const [query, setQuery] = useState("");
+  const [courseFilter, setCourseFilter] = useState<CourseType | "all">("all");
+  const [dragged, setDragged] = useState<DragPayload | null>(null);
+  const [hoverTarget, setHoverTarget] = useState<string | null>(null);
+  const [expandedGuestsMealId, setExpandedGuestsMealId] = useState<MealId | null>(
+    null
+  );
+
+  const recipeMap = useMemo(
+    () => new Map(allRecipes.map((r) => [r.id, r])),
+    [allRecipes]
+  );
+  const fixedSet = useMemo(
+    () => new Set(state.fixedRecipeIds || []),
+    [state.fixedRecipeIds]
+  );
+
+  // Split palette into Liked/Fixed on top and Rest below
+  const { likedAndFixed, otherRecipes } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matchesFilter = (r: Recipe) => {
+      if (courseFilter !== "all" && !r.courses.includes(courseFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.chefSource.toLowerCase().includes(q) ||
+        r.styleTags.some((t) => t.toLowerCase().includes(q))
+      );
+    };
+
+    const top: { recipe: Recipe; ups: number; isFixed: boolean }[] = [];
+    const rest: { recipe: Recipe; ups: number; isFixed: boolean }[] = [];
+
+    for (const r of allRecipes) {
+      if (!matchesFilter(r)) continue;
+      const rv = state.votes?.[r.id] || {};
+      const ups = Object.values(rv).filter((v) => v === 1).length;
+      const isFixed = fixedSet.has(r.id);
+      if (isFixed || ups > 0 || r.isUserSuggestion) {
+        top.push({ recipe: r, ups, isFixed });
+      } else {
+        rest.push({ recipe: r, ups, isFixed });
+      }
+    }
+
+    top.sort((a, b) => {
+      if (a.isFixed !== b.isFixed) return a.isFixed ? -1 : 1;
+      return b.ups - a.ups;
+    });
+
+    return { likedAndFixed: top, otherRecipes: rest };
+  }, [allRecipes, state.votes, fixedSet, query, courseFilter]);
+
+  function startPaletteDrag(e: React.DragEvent, recipeId: string) {
+    const payload: DragPayload = { kind: "palette", recipeId };
+    setDragged(payload);
+    e.dataTransfer.setData("application/json", JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "copyMove";
+  }
+
+  function startSlotDrag(
+    e: React.DragEvent,
+    mealId: MealId,
+    slotId: string,
+    recipeId: string
+  ) {
+    const payload: DragPayload = { kind: "slot", mealId, slotId, recipeId };
+    setDragged(payload);
+    e.dataTransfer.setData("application/json", JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function handleSlotDrop(
+    e: React.DragEvent,
+    targetMeal: MealPlan,
+    targetSlot: CourseSlot
+  ) {
+    e.preventDefault();
+    setHoverTarget(null);
+    let payload = dragged;
+    if (!payload) {
+      try {
+        payload = JSON.parse(
+          e.dataTransfer.getData("application/json")
+        ) as DragPayload;
+      } catch {
+        return;
+      }
+    }
+    setDragged(null);
+    if (!payload) return;
+
+    if (payload.kind === "palette") {
+      onDropRecipeToSlot(targetMeal.id, targetSlot.id, payload.recipeId);
+    } else if (
+      payload.kind === "slot" &&
+      (payload.mealId !== targetMeal.id || payload.slotId !== targetSlot.id)
+    ) {
+      onMoveOrSwapSlot(
+        payload.mealId,
+        payload.slotId,
+        targetMeal.id,
+        targetSlot.id
+      );
+    }
+  }
+
+  function draggedFitsSlot(slot: CourseSlot): boolean {
+    if (!dragged) return true;
+    const r = recipeMap.get(dragged.recipeId);
+    if (!r) return true;
+    return r.courses.some((c) => slot.allowedCourses.includes(c));
+  }
+
+  return (
+    <div className="flex gap-4 items-start">
+      {/* LEFT PALETTE COLUMN: Fixed & Liked on top, Rest below */}
+      <aside className="w-72 shrink-0 sticky top-[68px] max-h-[calc(100vh-88px)] flex flex-col rounded-2xl border border-[#E5DBC9] bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-serif text-sm font-semibold text-[#1E1C1A]">
+              Sleep naar een gang
+            </span>
+            <span className="text-[10px] text-[#8C8073]">
+              {likedAndFixed.length + otherRecipes.length} gerechten
+            </span>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8073]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter gerechten..."
+              className="w-full rounded-lg border border-[#DED4C4] bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-[#1B3A2D] focus:outline-none"
+            />
+          </div>
+          <select
+            value={courseFilter}
+            onChange={(e) =>
+              setCourseFilter(e.target.value as CourseType | "all")
+            }
+            className="w-full rounded-lg border border-[#DED4C4] bg-white px-2.5 py-1 text-xs text-[#4A423A] focus:outline-none"
+          >
+            <option value="all">Alle gangen</option>
+            {(Object.keys(COURSE_LABELS) as CourseType[]).map((c) => (
+              <option key={c} value={c}>
+                {COURSE_LABELS[c]}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex-1 overflow-y-auto divide-y divide-[#F3EDE2]">
+          {/* Section 1: Fixed & Liked */}
+          {likedAndFixed.length > 0 && (
+            <div className="p-2.5 space-y-1.5 bg-[#FFFDF8]">
+              <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#7E5A14] flex items-center gap-1">
+                <Pin className="h-3 w-3" /> Vast &amp; Geliked ({likedAndFixed.length})
+              </div>
+              {likedAndFixed.map(({ recipe, ups, isFixed }) => (
+                <PaletteCard
+                  key={recipe.id}
+                  recipe={recipe}
+                  ups={ups}
+                  isFixed={isFixed}
+                  tentativeLabel={
+                    state.tentativeDays?.[recipe.id]
+                      ? state.meals.find(
+                          (m) => m.id === state.tentativeDays?.[recipe.id]
+                        )?.shortTitle
+                      : undefined
+                  }
+                  onDragStart={(e) => startPaletteDrag(e, recipe.id)}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setHoverTarget(null);
+                  }}
+                  onClick={() => onInspectRecipe(recipe, recipe.servings)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Section 2: Rest */}
+          <div className="p-2.5 space-y-1.5">
+            <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#8C8073]">
+              Overige gerechten ({otherRecipes.length})
+            </div>
+            {otherRecipes.map(({ recipe, ups, isFixed }) => (
+              <PaletteCard
+                key={recipe.id}
+                recipe={recipe}
+                ups={ups}
+                isFixed={isFixed}
+                onDragStart={(e) => startPaletteDrag(e, recipe.id)}
+                onDragEnd={() => {
+                  setDragged(null);
+                  setHoverTarget(null);
+                }}
+                onClick={() => onInspectRecipe(recipe, recipe.servings)}
+              />
+            ))}
+          </div>
+        </div>
+      </aside>
+
+      {/* RIGHT COLUMNS: 1 Column Per Meal */}
+      <div className="flex-1 min-w-0 overflow-x-auto pb-4">
+        <div className="flex gap-3 min-w-max">
+          {state.meals.map((meal) => {
+            const guestsExpanded = expandedGuestsMealId === meal.id;
+            return (
+              <div
+                key={meal.id}
+                className="w-[268px] shrink-0 rounded-2xl border border-[#E5DBC9] bg-white shadow-xs flex flex-col overflow-hidden"
+              >
+                {/* Meal Column Header */}
+                <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-3.5 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#7C2332]">
+                        {meal.dateLabel}
+                      </span>
+                      <h3 className="font-serif text-base font-semibold text-[#1E1C1A] leading-tight">
+                        {meal.title}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedGuestsMealId(guestsExpanded ? null : meal.id)
+                      }
+                      title="Klik om gasten aan te passen"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#1B3A2D]/10 px-2 py-0.5 text-[11px] font-semibold text-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+                    >
+                      <Users className="h-3 w-3" /> {meal.guests.length}p
+                    </button>
+                  </div>
+
+                  {guestsExpanded && (
+                    <div className="mt-2.5 flex flex-wrap gap-1 border-t border-[#EAE1D2] pt-2">
+                      {state.allGuests.map((g) => {
+                        const attending = meal.guests.includes(g);
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => onToggleGuest(meal.id, g)}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                              attending
+                                ? "bg-[#1B3A2D] text-white"
+                                : "bg-white border border-[#DED4C4] text-[#8C8073]"
+                            }`}
+                          >
+                            {g}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Slots */}
+                <div className="p-2.5 space-y-2 flex-1">
+                  {meal.slots.map((slot) => {
+                    const recipe = slot.recipeId
+                      ? recipeMap.get(slot.recipeId) || null
+                      : null;
+                    const dropKey = `${meal.id}::${slot.id}`;
+                    const isHover = hoverTarget === dropKey;
+                    const fits = draggedFitsSlot(slot);
+
+                    return (
+                      <div
+                        key={slot.id}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (hoverTarget !== dropKey) setHoverTarget(dropKey);
+                        }}
+                        onDragLeave={() => {
+                          if (hoverTarget === dropKey) setHoverTarget(null);
+                        }}
+                        onDrop={(e) => handleSlotDrop(e, meal, slot)}
+                        draggable={Boolean(recipe)}
+                        onDragStart={(e) => {
+                          if (recipe) {
+                            startSlotDrag(e, meal.id, slot.id, recipe.id);
+                          }
+                        }}
+                        onDragEnd={() => {
+                          setDragged(null);
+                          setHoverTarget(null);
+                        }}
+                        className={`rounded-xl border p-2.5 transition-all ${
+                          isHover
+                            ? fits
+                              ? "border-emerald-500 bg-emerald-50/80 ring-2 ring-emerald-400/30"
+                              : "border-amber-400 bg-amber-50/70 ring-2 ring-amber-300/30"
+                            : recipe
+                            ? "border-[#E5DBC9] bg-[#FAF7F2]/60 hover:border-[#1B3A2D]/40 cursor-grab active:cursor-grabbing"
+                            : "border-dashed border-[#D8CCB8] bg-white hover:border-[#1B3A2D]/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7C2332] truncate">
+                            {slot.label}
+                          </span>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onOpenSlotEdit(meal.id, slot.id)}
+                              title="Gerecht & kok bewerken"
+                              className="rounded p-1 text-[#8C8073] hover:bg-[#EFE8DC] hover:text-[#1B3A2D]"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            {recipe && (
+                              <button
+                                type="button"
+                                onClick={() => onClearSlot(meal.id, slot.id)}
+                                title="Leegmaken"
+                                className="rounded p-1 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {recipe ? (
+                          <div
+                            onClick={() =>
+                              onInspectRecipe(recipe, meal.guests.length, meal.title)
+                            }
+                            className="cursor-pointer space-y-1"
+                          >
+                            <div className="flex items-start gap-2">
+                              {recipe.imageUrl && (
+                                <DishThumb
+                                  src={recipe.imageUrl}
+                                  alt={recipe.name}
+                                  className="h-10 w-12 shrink-0 rounded-lg border border-[#E5DBC9]"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="font-serif text-xs font-semibold text-[#1E1C1A] leading-snug line-clamp-2 hover:text-[#1B3A2D]">
+                                  {recipe.name}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                              {slot.assignedChef && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-[#1B3A2D]/10 px-1.5 py-0.2 font-semibold text-[#1B3A2D]">
+                                  <ChefHat className="h-2.5 w-2.5" />{" "}
+                                  {slot.assignedChef}
+                                </span>
+                              )}
+                              {!recipe.winePairing.primary.startsWith("Volgt het") && (
+                                <span className="inline-flex items-center gap-0.5 text-[#7C2332] truncate max-w-[175px]">
+                                  <Wine className="h-2.5 w-2.5 shrink-0" />
+                                  <span className="truncate">
+                                    {recipe.winePairing.primary}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onOpenSlotEdit(meal.id, slot.id)}
+                            className="w-full py-1.5 text-left text-[11px] italic text-[#9B9083] hover:text-[#1B3A2D]"
+                          >
+                            Sleep gerecht hierheen of klik...
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAddSlotToMeal(meal.id, "Extra gang", [
+                        "voor",
+                        "tussen",
+                        "hoofd",
+                        "bij",
+                        "hapje",
+                        "na",
+                      ])
+                    }
+                    className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#D8CCB8] py-1.5 text-[11px] font-medium text-[#7A6F63] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
+                  >
+                    <Plus className="h-3 w-3" /> Gang toevoegen
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PaletteCard({
+  recipe,
+  ups,
+  isFixed,
+  tentativeLabel,
+  onDragStart,
+  onDragEnd,
+  onClick,
+}: {
+  recipe: Recipe;
+  ups: number;
+  isFixed: boolean;
+  tentativeLabel?: string;
+  onDragStart: (e: React.DragEvent) => void;
+  onDragEnd: () => void;
+  onClick: () => void;
+}) {
+  return (
+    <div
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onClick={onClick}
+      className={`group flex items-start gap-2 rounded-xl border p-2 cursor-grab active:cursor-grabbing transition-all ${
+        isFixed
+          ? "border-[#D9C28E] bg-[#FFFDF7] hover:border-[#B88A38]"
+          : "border-[#EAE1D2] bg-white hover:border-[#1B3A2D]/40"
+      }`}
+    >
+      <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#C2B6A4] mt-1" />
+      {recipe.imageUrl && (
+        <DishThumb
+          src={recipe.imageUrl}
+          alt={recipe.name}
+          className="h-10 w-12 shrink-0 rounded-lg border border-[#E5DBC9]"
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="font-serif text-xs font-semibold text-[#1E1C1A] group-hover:text-[#1B3A2D] leading-snug line-clamp-2">
+          {recipe.name}
+        </p>
+        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[9px]">
+          <span className="rounded bg-[#F3EDE2] px-1.5 py-0.2 font-medium text-[#5A5147]">
+            {COURSE_LABELS[recipe.courses[0]]}
+          </span>
+          {ups > 0 && (
+            <span className="inline-flex items-center gap-0.5 rounded bg-[#1B3A2D]/10 px-1.5 py-0.2 font-semibold text-[#1B3A2D]">
+              <ThumbsUp className="h-2.5 w-2.5" /> {ups}
+            </span>
+          )}
+          {tentativeLabel && (
+            <span className="rounded bg-[#7C2332]/10 px-1.5 py-0.2 font-semibold text-[#7C2332]">
+              {tentativeLabel}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

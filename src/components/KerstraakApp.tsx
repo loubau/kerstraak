@@ -22,6 +22,8 @@ import {
   ExternalLink,
   Flame,
   Pin,
+  Columns3,
+  List,
 } from "lucide-react";
 import {
   CourseSlot,
@@ -35,6 +37,7 @@ import { ALL_RECIPES, createDefaultState2026 } from "@/data/recipes";
 import { analyzeMealFlow, getRecipeProfile } from "@/lib/scoring";
 import { RecipeModal } from "./RecipeModal";
 import { SlotEditModal } from "./SlotEditModal";
+import { DesktopMenuBoard } from "./DesktopMenuBoard";
 import { VotingBoardView } from "./VotingBoardView";
 import { CookingModeView } from "./CookingModeView";
 import { ShoppingListView } from "./ShoppingListView";
@@ -72,7 +75,11 @@ export function KerstraakApp() {
   const [showAddGuest, setShowAddGuest] = useState(false);
   const [showAddSlot, setShowAddSlot] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
-  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [menuViewMode, setMenuViewMode] = useState<"board" | "day">("board");
+  const [editingTarget, setEditingTarget] = useState<{
+    mealId: MealId;
+    slotId: string;
+  } | null>(null);
   const [inspectedRecipe, setInspectedRecipe] = useState<{
     recipe: Recipe;
     guestCount: number;
@@ -192,9 +199,20 @@ export function KerstraakApp() {
     [state.meals, activeMealId]
   );
 
+  const editingMeal = useMemo(
+    () =>
+      editingTarget
+        ? state.meals.find((m) => m.id === editingTarget.mealId) || activeMeal
+        : activeMeal,
+    [state.meals, editingTarget, activeMeal]
+  );
+
   const editingSlot = useMemo(
-    () => activeMeal.slots.find((s) => s.id === editingSlotId) || null,
-    [activeMeal, editingSlotId]
+    () =>
+      editingTarget
+        ? editingMeal.slots.find((s) => s.id === editingTarget.slotId) || null
+        : null,
+    [editingMeal, editingTarget]
   );
 
   const mealFlow = useMemo(
@@ -357,19 +375,66 @@ export function KerstraakApp() {
     }));
   }
 
-  function handleAddSlot(preset: { label: string; allowedCourses: CourseType[] }) {
+  function handleMoveOrSwapSlot(
+    fromMealId: MealId,
+    fromSlotId: string,
+    toMealId: MealId,
+    toSlotId: string
+  ) {
+    updateState((prev) => {
+      const fromMeal = prev.meals.find((m) => m.id === fromMealId);
+      const toMeal = prev.meals.find((m) => m.id === toMealId);
+      const fromSlot = fromMeal?.slots.find((s) => s.id === fromSlotId);
+      const toSlot = toMeal?.slots.find((s) => s.id === toSlotId);
+      if (!fromSlot || !toSlot) return prev;
+
+      const srcRecipe = fromSlot.recipeId;
+      const srcChef = fromSlot.assignedChef ?? null;
+      const dstRecipe = toSlot.recipeId;
+      const dstChef = toSlot.assignedChef ?? null;
+
+      return {
+        ...prev,
+        meals: prev.meals.map((m) => {
+          if (m.id !== fromMealId && m.id !== toMealId) return m;
+          return {
+            ...m,
+            slots: m.slots.map((s) => {
+              if (m.id === fromMealId && s.id === fromSlotId) {
+                return { ...s, recipeId: dstRecipe, assignedChef: dstChef };
+              }
+              if (m.id === toMealId && s.id === toSlotId) {
+                return { ...s, recipeId: srcRecipe, assignedChef: srcChef };
+              }
+              return s;
+            }),
+          };
+        }),
+      };
+    });
+  }
+
+  function handleAddSlotToMeal(
+    mealId: MealId,
+    label: string,
+    allowedCourses: CourseType[]
+  ) {
     const newSlot: CourseSlot = {
-      id: `${activeMeal.id}-custom-${Date.now()}`,
-      label: preset.label,
-      allowedCourses: preset.allowedCourses,
+      id: `${mealId}-custom-${Date.now()}`,
+      label,
+      allowedCourses,
       recipeId: null,
     };
     updateState((prev) => ({
       ...prev,
       meals: prev.meals.map((m) =>
-        m.id === activeMeal.id ? { ...m, slots: [...m.slots, newSlot] } : m
+        m.id === mealId ? { ...m, slots: [...m.slots, newSlot] } : m
       ),
     }));
+  }
+
+  function handleAddSlot(preset: { label: string; allowedCourses: CourseType[] }) {
+    handleAddSlotToMeal(activeMeal.id, preset.label, preset.allowedCourses);
     setShowAddSlot(false);
   }
 
@@ -509,7 +574,13 @@ export function KerstraakApp() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-4 sm:px-6 sm:py-6">
+      <main
+        className={`mx-auto w-full flex-1 px-3 py-4 sm:px-6 sm:py-6 ${
+          activeTab === "menu" && menuViewMode === "board"
+            ? "max-w-[1440px]"
+            : "max-w-6xl"
+        }`}
+      >
         {/* === TAB 1: STEMMEN & IDEEËN === */}
         {activeTab === "vote" && (
           <VotingBoardView
@@ -529,6 +600,66 @@ export function KerstraakApp() {
         {/* === TAB 2: MENU OVERZICHT === */}
         {activeTab === "menu" && (
           <div className="space-y-4">
+            {/* Desktop Board vs Single-Day Toggle (visible on lg+) */}
+            <div className="hidden lg:flex items-center justify-between gap-2">
+              <p className="text-xs text-[#6B6156]">
+                {menuViewMode === "board"
+                  ? "Sleep gerechten vanuit links naar een gang, of sleep tussen dagen om te wisselen. Klik op een gerecht voor het recept."
+                  : "Dagoverzicht met live balans-, kookgemak- en overlap-check."}
+              </p>
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#E5DBC9] bg-white p-1">
+                <button
+                  type="button"
+                  onClick={() => setMenuViewMode("board")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    menuViewMode === "board"
+                      ? "bg-[#1B3A2D] text-white"
+                      : "text-[#5A5147] hover:bg-[#F3EDE2]"
+                  }`}
+                >
+                  <Columns3 className="h-3.5 w-3.5" /> Bord (Drag &amp; Drop)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMenuViewMode("day")}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                    menuViewMode === "day"
+                      ? "bg-[#1B3A2D] text-white"
+                      : "text-[#5A5147] hover:bg-[#F3EDE2]"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" /> Per dag
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop Multi-Column Drag & Drop Board */}
+            {menuViewMode === "board" && (
+              <div className="hidden lg:block">
+                <DesktopMenuBoard
+                  state={state}
+                  allRecipes={allRecipes}
+                  onDropRecipeToSlot={(mealId, slotId, recipeId) =>
+                    handleSelectDish(mealId, slotId, recipeId)
+                  }
+                  onMoveOrSwapSlot={handleMoveOrSwapSlot}
+                  onClearSlot={(mealId, slotId) =>
+                    handleSelectDish(mealId, slotId, null)
+                  }
+                  onToggleGuest={toggleGuest}
+                  onOpenSlotEdit={(mealId, slotId) =>
+                    setEditingTarget({ mealId, slotId })
+                  }
+                  onInspectRecipe={(recipe, guestCount, mealTitle) =>
+                    setInspectedRecipe({ recipe, guestCount, mealTitle })
+                  }
+                  onAddSlotToMeal={handleAddSlotToMeal}
+                />
+              </div>
+            )}
+
+            {/* Mobile/Tablet (always) + Desktop Single-Day View */}
+            <div className={menuViewMode === "board" ? "lg:hidden space-y-4" : "space-y-4"}>
             {/* Compact Mobile-Friendly Horizontal Day Switcher */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
               {state.meals.map((meal) => {
@@ -717,7 +848,12 @@ export function KerstraakApp() {
                             recipe && (
                               <button
                                 type="button"
-                                onClick={() => setEditingSlotId(slot.id)}
+                                onClick={() =>
+                                  setEditingTarget({
+                                    mealId: activeMeal.id,
+                                    slotId: slot.id,
+                                  })
+                                }
                                 className="rounded-full border border-dashed border-[#CFC4B2] px-2 py-0.5 text-[10px] text-[#8C8073] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
                               >
                                 + kok toewijzen
@@ -791,7 +927,12 @@ export function KerstraakApp() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setEditingSlotId(slot.id)}
+                            onClick={() =>
+                              setEditingTarget({
+                                mealId: activeMeal.id,
+                                slotId: slot.id,
+                              })
+                            }
                             className="text-sm italic text-[#8C8073] hover:text-[#1B3A2D]"
                           >
                             Nog open — klik om te kiezen...
@@ -804,7 +945,12 @@ export function KerstraakApp() {
                       <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                         <button
                           type="button"
-                          onClick={() => setEditingSlotId(slot.id)}
+                          onClick={() =>
+                            setEditingTarget({
+                              mealId: activeMeal.id,
+                              slotId: slot.id,
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 rounded-xl border border-[#DED4C4] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -915,6 +1061,7 @@ export function KerstraakApp() {
                 />
               </div>
             </div>
+            </div>
           </div>
         )}
 
@@ -995,15 +1142,17 @@ export function KerstraakApp() {
       {/* Modals & Drawers */}
       <SlotEditModal
         state={state}
-        meal={activeMeal}
+        meal={editingMeal}
         slot={editingSlot}
         allRecipes={allRecipes}
-        onClose={() => setEditingSlotId(null)}
+        onClose={() => setEditingTarget(null)}
         onSelectRecipe={(rid) =>
-          editingSlot && handleSelectDish(activeMeal.id, editingSlot.id, rid)
+          editingTarget &&
+          handleSelectDish(editingTarget.mealId, editingTarget.slotId, rid)
         }
         onAssignChef={(chef) =>
-          editingSlot && handleAssignChef(activeMeal.id, editingSlot.id, chef)
+          editingTarget &&
+          handleAssignChef(editingTarget.mealId, editingTarget.slotId, chef)
         }
         onToggleFixed={handleToggleFixed}
       />
