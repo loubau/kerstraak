@@ -73,8 +73,29 @@ export function DesktopMenuBoard({
     [state.fixedRecipeIds]
   );
 
-  // Split palette into Liked/Fixed on top and Rest below
-  const { likedAndFixed, otherRecipes } = useMemo(() => {
+  // Track which recipes are already placed on the board (meal short titles)
+  const placedMap = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const m of state.meals) {
+      for (const s of m.slots) {
+        if (!s.recipeId) continue;
+        const label = m.shortTitle || m.title;
+        const prev = map.get(s.recipeId) || [];
+        if (!prev.includes(label)) {
+          map.set(s.recipeId, [...prev, label]);
+        }
+      }
+    }
+    return map;
+  }, [state.meals]);
+
+  const MULTI_USE_IDS = new Set(["ies-knospuree", "kerst-restjes-hergebruik"]);
+
+  // Split palette into:
+  // 1. Vast & Geliked (nog niet op bord, of herbruikbaar zoals knospuree)
+  // 2. Overige gerechten (nog niet op bord)
+  // 3. Al op het bord (grayed out met badge op welke dag)
+  const { likedAndFixed, otherRecipes, alreadyPlaced } = useMemo(() => {
     const q = query.trim().toLowerCase();
     const matchesFilter = (r: Recipe) => {
       if (courseFilter !== "all" && !r.courses.includes(courseFilter)) {
@@ -88,18 +109,24 @@ export function DesktopMenuBoard({
       );
     };
 
-    const top: { recipe: Recipe; ups: number; isFixed: boolean }[] = [];
-    const rest: { recipe: Recipe; ups: number; isFixed: boolean }[] = [];
+    const top: { recipe: Recipe; ups: number; isFixed: boolean; placedOn: string[] }[] = [];
+    const rest: { recipe: Recipe; ups: number; isFixed: boolean; placedOn: string[] }[] = [];
+    const placed: { recipe: Recipe; ups: number; isFixed: boolean; placedOn: string[] }[] = [];
 
     for (const r of allRecipes) {
       if (!matchesFilter(r)) continue;
       const rv = state.votes?.[r.id] || {};
       const ups = Object.values(rv).filter((v) => v === 1).length;
       const isFixed = fixedSet.has(r.id);
-      if (isFixed || ups > 0 || r.isUserSuggestion) {
-        top.push({ recipe: r, ups, isFixed });
+      const placedOn = placedMap.get(r.id) || [];
+      const isMultiUse = MULTI_USE_IDS.has(r.id);
+
+      if (placedOn.length > 0 && !isMultiUse) {
+        placed.push({ recipe: r, ups, isFixed, placedOn });
+      } else if (isFixed || ups > 0 || r.isUserSuggestion) {
+        top.push({ recipe: r, ups, isFixed, placedOn });
       } else {
-        rest.push({ recipe: r, ups, isFixed });
+        rest.push({ recipe: r, ups, isFixed, placedOn });
       }
     }
 
@@ -108,8 +135,8 @@ export function DesktopMenuBoard({
       return b.ups - a.ups;
     });
 
-    return { likedAndFixed: top, otherRecipes: rest };
-  }, [allRecipes, state.votes, fixedSet, query, courseFilter]);
+    return { likedAndFixed: top, otherRecipes: rest, alreadyPlaced: placed };
+  }, [allRecipes, state.votes, fixedSet, placedMap, query, courseFilter]);
 
   function startPaletteDrag(e: React.DragEvent, recipeId: string) {
     const payload: DragPayload = { kind: "palette", recipeId };
@@ -212,18 +239,19 @@ export function DesktopMenuBoard({
         </div>
 
         <div className="flex-1 overflow-y-auto divide-y divide-[#F3EDE2]">
-          {/* Section 1: Fixed & Liked */}
+          {/* Section 1: Fixed & Liked (still to place, or multi-use like Knospuree) */}
           {likedAndFixed.length > 0 && (
             <div className="p-2.5 space-y-1.5 bg-[#FFFDF8]">
               <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#7E5A14] flex items-center gap-1">
                 <Pin className="h-3 w-3" /> Vast &amp; Geliked ({likedAndFixed.length})
               </div>
-              {likedAndFixed.map(({ recipe, ups, isFixed }) => (
+              {likedAndFixed.map(({ recipe, ups, isFixed, placedOn }) => (
                 <PaletteCard
                   key={recipe.id}
                   recipe={recipe}
                   ups={ups}
                   isFixed={isFixed}
+                  placedOn={placedOn}
                   tentativeLabel={
                     state.tentativeDays?.[recipe.id]
                       ? state.meals.find(
@@ -242,17 +270,43 @@ export function DesktopMenuBoard({
             </div>
           )}
 
+          {/* Section 1b: Already placed on the board (grayed out) */}
+          {alreadyPlaced.length > 0 && (
+            <div className="p-2.5 space-y-1.5 bg-[#FAF7F2]/60">
+              <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#8C8073]">
+                ✓ Al op het bord ({alreadyPlaced.length})
+              </div>
+              {alreadyPlaced.map(({ recipe, ups, isFixed, placedOn }) => (
+                <PaletteCard
+                  key={recipe.id}
+                  recipe={recipe}
+                  ups={ups}
+                  isFixed={isFixed}
+                  placedOn={placedOn}
+                  dimmed
+                  onDragStart={(e) => startPaletteDrag(e, recipe.id)}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setHoverTarget(null);
+                  }}
+                  onClick={() => onInspectRecipe(recipe, recipe.servings)}
+                />
+              ))}
+            </div>
+          )}
+
           {/* Section 2: Rest */}
           <div className="p-2.5 space-y-1.5">
             <div className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#8C8073]">
               Overige gerechten ({otherRecipes.length})
             </div>
-            {otherRecipes.map(({ recipe, ups, isFixed }) => (
+            {otherRecipes.map(({ recipe, ups, isFixed, placedOn }) => (
               <PaletteCard
                 key={recipe.id}
                 recipe={recipe}
                 ups={ups}
                 isFixed={isFixed}
+                placedOn={placedOn}
                 onDragStart={(e) => startPaletteDrag(e, recipe.id)}
                 onDragEnd={() => {
                   setDragged(null);
@@ -497,6 +551,8 @@ function PaletteCard({
   recipe,
   ups,
   isFixed,
+  placedOn = [],
+  dimmed = false,
   tentativeLabel,
   onDragStart,
   onDragEnd,
@@ -505,6 +561,8 @@ function PaletteCard({
   recipe: Recipe;
   ups: number;
   isFixed: boolean;
+  placedOn?: string[];
+  dimmed?: boolean;
   tentativeLabel?: string;
   onDragStart: (e: React.DragEvent) => void;
   onDragEnd: () => void;
@@ -512,22 +570,28 @@ function PaletteCard({
 }) {
   return (
     <div
-      draggable
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
+      draggable={!dimmed}
+      onDragStart={!dimmed ? onDragStart : undefined}
+      onDragEnd={!dimmed ? onDragEnd : undefined}
       onClick={onClick}
-      className={`group flex items-start gap-2 rounded-xl border p-2 cursor-grab active:cursor-grabbing transition-all ${
-        isFixed
-          ? "border-[#D9C28E] bg-[#FFFDF7] hover:border-[#B88A38]"
-          : "border-[#EAE1D2] bg-white hover:border-[#1B3A2D]/40"
+      className={`group flex items-start gap-2 rounded-xl border p-2 transition-all ${
+        dimmed
+          ? "border-[#EAE1D2] bg-[#FAF7F2] opacity-55 cursor-pointer hover:opacity-80"
+          : isFixed
+          ? "border-[#D9C28E] bg-[#FFFDF7] hover:border-[#B88A38] cursor-grab active:cursor-grabbing"
+          : "border-[#EAE1D2] bg-white hover:border-[#1B3A2D]/40 cursor-grab active:cursor-grabbing"
       }`}
     >
-      <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#C2B6A4] mt-1" />
+      {!dimmed && (
+        <GripVertical className="h-3.5 w-3.5 shrink-0 text-[#C2B6A4] mt-1" />
+      )}
       {recipe.imageUrl && (
         <DishThumb
           src={recipe.imageUrl}
           alt={recipe.name}
-          className="h-10 w-12 shrink-0 rounded-lg border border-[#E5DBC9]"
+          className={`h-10 w-12 shrink-0 rounded-lg border border-[#E5DBC9] ${
+            dimmed ? "grayscale-[40%]" : ""
+          }`}
         />
       )}
       <div className="min-w-0 flex-1">
@@ -538,12 +602,17 @@ function PaletteCard({
           <span className="rounded bg-[#F3EDE2] px-1.5 py-0.2 font-medium text-[#5A5147]">
             {COURSE_LABELS[recipe.courses[0]]}
           </span>
+          {placedOn.length > 0 && (
+            <span className="rounded bg-emerald-100 px-1.5 py-0.2 font-semibold text-emerald-800">
+              ✓ {placedOn.join(", ")}
+            </span>
+          )}
           {ups > 0 && (
             <span className="inline-flex items-center gap-0.5 rounded bg-[#1B3A2D]/10 px-1.5 py-0.2 font-semibold text-[#1B3A2D]">
               <ThumbsUp className="h-2.5 w-2.5" /> {ups}
             </span>
           )}
-          {tentativeLabel && (
+          {!dimmed && tentativeLabel && (
             <span className="rounded bg-[#7C2332]/10 px-1.5 py-0.2 font-semibold text-[#7C2332]">
               {tentativeLabel}
             </span>
