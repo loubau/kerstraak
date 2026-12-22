@@ -438,6 +438,47 @@ export function KerstraakApp() {
     setShowAddSlot(false);
   }
 
+  function handleUpdateSlotMeta(
+    mealId: MealId,
+    slotId: string,
+    label: string,
+    allowedCourses: CourseType[]
+  ) {
+    updateState((prev) => ({
+      ...prev,
+      meals: prev.meals.map((m) =>
+        m.id !== mealId
+          ? m
+          : {
+              ...m,
+              slots: m.slots.map((s) =>
+                s.id === slotId ? { ...s, label, allowedCourses } : s
+              ),
+            }
+      ),
+    }));
+  }
+
+  function handleReorderSlot(
+    mealId: MealId,
+    slotId: string,
+    direction: -1 | 1
+  ) {
+    updateState((prev) => ({
+      ...prev,
+      meals: prev.meals.map((m) => {
+        if (m.id !== mealId) return m;
+        const idx = m.slots.findIndex((s) => s.id === slotId);
+        const target = idx + direction;
+        if (idx < 0 || target < 0 || target >= m.slots.length) return m;
+        const nextSlots = [...m.slots];
+        const [moved] = nextSlots.splice(idx, 1);
+        nextSlots.splice(target, 0, moved);
+        return { ...m, slots: nextSlots };
+      }),
+    }));
+  }
+
   function handleRemoveSlot(mealId: MealId, slotId: string) {
     updateState((prev) => ({
       ...prev,
@@ -654,6 +695,7 @@ export function KerstraakApp() {
                     setInspectedRecipe({ recipe, guestCount, mealTitle })
                   }
                   onAddSlotToMeal={handleAddSlotToMeal}
+                  onReorderSlot={handleReorderSlot}
                 />
               </div>
             )}
@@ -1155,6 +1197,19 @@ export function KerstraakApp() {
           handleAssignChef(editingTarget.mealId, editingTarget.slotId, chef)
         }
         onToggleFixed={handleToggleFixed}
+        onUpdateSlotMeta={(label, courses) =>
+          editingTarget &&
+          handleUpdateSlotMeta(
+            editingTarget.mealId,
+            editingTarget.slotId,
+            label,
+            courses
+          )
+        }
+        onRemoveSlot={() =>
+          editingTarget &&
+          handleRemoveSlot(editingTarget.mealId, editingTarget.slotId)
+        }
       />
 
       <RecipeModal

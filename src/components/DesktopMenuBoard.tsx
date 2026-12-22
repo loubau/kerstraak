@@ -12,6 +12,8 @@ import {
   X,
   Plus,
   Wine,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import {
   CourseSlot,
@@ -39,7 +41,20 @@ interface DesktopMenuBoardProps {
   onOpenSlotEdit: (mealId: MealId, slotId: string) => void;
   onInspectRecipe: (recipe: Recipe, guestCount: number, mealTitle?: string) => void;
   onAddSlotToMeal: (mealId: MealId, label: string, allowedCourses: CourseType[]) => void;
+  onReorderSlot: (mealId: MealId, slotId: string, direction: -1 | 1) => void;
 }
+
+const QUICK_SLOT_TYPES: { label: string; courses: CourseType[] }[] = [
+  { label: "Amuse / Hapje", courses: ["amuse", "hapje"] },
+  { label: "Voor / Soep", courses: ["voor", "soep"] },
+  { label: "Tussengerecht", courses: ["tussen", "voor"] },
+  { label: "Spoom", courses: ["spoom"] },
+  { label: "Hoofdgerecht", courses: ["hoofd"] },
+  { label: "Bijgerecht", courses: ["bij"] },
+  { label: "Ontbijt / Brunch", courses: ["ontbijt"] },
+  { label: "Dessert", courses: ["na"] },
+  { label: "Vrij (Buffet)", courses: ["hoofd", "tussen", "bij", "voor", "hapje", "na"] },
+];
 
 type DragPayload =
   | { kind: "palette"; recipeId: string }
@@ -55,6 +70,7 @@ export function DesktopMenuBoard({
   onOpenSlotEdit,
   onInspectRecipe,
   onAddSlotToMeal,
+  onReorderSlot,
 }: DesktopMenuBoardProps) {
   const [query, setQuery] = useState("");
   const [courseFilter, setCourseFilter] = useState<CourseType | "all">("all");
@@ -63,6 +79,7 @@ export function DesktopMenuBoard({
   const [expandedGuestsMealId, setExpandedGuestsMealId] = useState<MealId | null>(
     null
   );
+  const [addingSlotMealId, setAddingSlotMealId] = useState<MealId | null>(null);
 
   const recipeMap = useMemo(
     () => new Map(allRecipes.map((r) => [r.id, r])),
@@ -395,7 +412,7 @@ export function DesktopMenuBoard({
 
                     {/* Slots */}
                     <div className="p-2.5 space-y-2 flex-1">
-                      {meal.slots.map((slot) => {
+                      {meal.slots.map((slot, slotIdx) => {
                         const recipe = slot.recipeId
                           ? recipeMap.get(slot.recipeId) || null
                           : null;
@@ -440,13 +457,37 @@ export function DesktopMenuBoard({
                                 {slot.label}
                               </span>
                               <div className="flex items-center gap-0.5 shrink-0">
+                                {slotIdx > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onReorderSlot(meal.id, slot.id, -1)
+                                    }
+                                    title="Gang omhoog"
+                                    className="rounded p-0.5 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#1B3A2D]"
+                                  >
+                                    <ArrowUp className="h-3 w-3" />
+                                  </button>
+                                )}
+                                {slotIdx < meal.slots.length - 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onReorderSlot(meal.id, slot.id, 1)
+                                    }
+                                    title="Gang omlaag"
+                                    className="rounded p-0.5 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#1B3A2D]"
+                                  >
+                                    <ArrowDown className="h-3 w-3" />
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() =>
                                     onOpenSlotEdit(meal.id, slot.id)
                                   }
-                                  title="Gerecht & kok bewerken"
-                                  className="rounded p-1 text-[#8C8073] hover:bg-[#EFE8DC] hover:text-[#1B3A2D]"
+                                  title="Gang hernoemen, gerecht & kok bewerken"
+                                  className="rounded p-0.5 text-[#8C8073] hover:bg-[#EFE8DC] hover:text-[#1B3A2D]"
                                 >
                                   <Pencil className="h-3 w-3" />
                                 </button>
@@ -454,8 +495,8 @@ export function DesktopMenuBoard({
                                   <button
                                     type="button"
                                     onClick={() => onClearSlot(meal.id, slot.id)}
-                                    title="Leegmaken"
-                                    className="rounded p-1 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
+                                    title="Gerecht leegmaken"
+                                    className="rounded p-0.5 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
                                   >
                                     <X className="h-3 w-3" />
                                   </button>
@@ -520,22 +561,43 @@ export function DesktopMenuBoard({
                         );
                       })}
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onAddSlotToMeal(meal.id, "Extra gang", [
-                            "voor",
-                            "tussen",
-                            "hoofd",
-                            "bij",
-                            "hapje",
-                            "na",
-                          ])
-                        }
-                        className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#D8CCB8] py-1.5 text-[11px] font-medium text-[#7A6F63] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
-                      >
-                        <Plus className="h-3 w-3" /> Gang toevoegen
-                      </button>
+                      {addingSlotMealId === meal.id ? (
+                        <div className="rounded-xl border border-[#DED4C4] bg-[#FAF7F2] p-2 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-semibold text-[#5A5147]">
+                            <span>Kies soort gang:</span>
+                            <button
+                              type="button"
+                              onClick={() => setAddingSlotMealId(null)}
+                              className="text-[#8C8073] hover:text-[#1E1C1A]"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {QUICK_SLOT_TYPES.map((t) => (
+                              <button
+                                key={t.label}
+                                type="button"
+                                onClick={() => {
+                                  onAddSlotToMeal(meal.id, t.label, t.courses);
+                                  setAddingSlotMealId(null);
+                                }}
+                                className="rounded-full border border-[#DED4C4] bg-white px-2 py-0.5 text-[10px] font-medium text-[#1E1C1A] hover:border-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+                              >
+                                + {t.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAddingSlotMealId(meal.id)}
+                          className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#D8CCB8] py-1.5 text-[11px] font-medium text-[#7A6F63] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
+                        >
+                          <Plus className="h-3 w-3" /> Gang toevoegen
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

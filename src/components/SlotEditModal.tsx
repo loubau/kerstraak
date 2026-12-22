@@ -11,8 +11,9 @@ import {
   ExternalLink,
   ChefHat,
   Pin,
+  Trash2,
 } from "lucide-react";
-import { CourseSlot, KerstraakState, MealPlan, Recipe } from "@/lib/types";
+import { CourseSlot, CourseType, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { rankRecipesForSlot } from "@/lib/scoring";
 
 interface SlotEditModalProps {
@@ -24,9 +25,23 @@ interface SlotEditModalProps {
   onSelectRecipe: (recipeId: string | null) => void;
   onAssignChef: (chefName: string | null) => void;
   onToggleFixed: (recipeId: string) => void;
+  onUpdateSlotMeta?: (label: string, allowedCourses: CourseType[]) => void;
+  onRemoveSlot?: () => void;
 }
 
 const CORE_CHEFS = ["Lou", "Ies", "Tom", "Maxim", "Fiona", "Leonie", "Samen"];
+
+const SLOT_TYPE_PRESETS: { label: string; courses: CourseType[] }[] = [
+  { label: "Amuse / Hapje", courses: ["amuse", "hapje"] },
+  { label: "Voor / Soep", courses: ["voor", "soep"] },
+  { label: "Tussengerecht", courses: ["tussen", "voor"] },
+  { label: "Spoom", courses: ["spoom"] },
+  { label: "Hoofdgerecht", courses: ["hoofd"] },
+  { label: "Bijgerecht", courses: ["bij"] },
+  { label: "Ontbijt / Brunch", courses: ["ontbijt"] },
+  { label: "Dessert", courses: ["na"] },
+  { label: "Vrij (Buffet)", courses: ["hoofd", "tussen", "bij", "voor", "hapje", "na"] },
+];
 
 export function SlotEditModal({
   state,
@@ -37,6 +52,8 @@ export function SlotEditModal({
   onSelectRecipe,
   onAssignChef,
   onToggleFixed,
+  onUpdateSlotMeta,
+  onRemoveSlot,
 }: SlotEditModalProps) {
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"all" | "voted" | "2026" | "archive">("all");
@@ -108,8 +125,58 @@ export function SlotEditModal({
           </button>
         </div>
 
-        {/* Chef Assignment & Fixed Strip */}
+        {/* Slot Name / Type + Chef Assignment & Fixed Strip */}
         <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-5 py-3 space-y-2.5">
+          {onUpdateSlotMeta && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={slot.label}
+                  onChange={(e) =>
+                    onUpdateSlotMeta(e.target.value, slot.allowedCourses)
+                  }
+                  placeholder="Naam van de gang..."
+                  className="flex-1 rounded-lg border border-[#DED4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+                />
+                {onRemoveSlot && meal.slots.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onRemoveSlot();
+                      onClose();
+                    }}
+                    title="Verwijder deze gang"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#E5DBC9] bg-white px-2 py-1 text-[11px] font-medium text-[#7C2332] hover:bg-[#7C2332] hover:text-white transition-colors"
+                  >
+                    <Trash2 className="h-3 w-3" /> Verwijder
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                {SLOT_TYPE_PRESETS.map((p) => {
+                  const active =
+                    slot.allowedCourses[0] === p.courses[0] &&
+                    slot.allowedCourses.length === p.courses.length;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => onUpdateSlotMeta(p.label, p.courses)}
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                        active
+                          ? "bg-[#7C2332] text-white"
+                          : "bg-white border border-[#DED4C4] text-[#6B6156] hover:border-[#7C2332]"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5A5147] mr-1">
               <ChefHat className="h-3.5 w-3.5" /> Wie maakt dit:
