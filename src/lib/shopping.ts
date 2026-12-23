@@ -81,8 +81,10 @@ export function scaleIngredientAmount(
 
 export function buildShoppingList(
   state: KerstraakState,
-  allRecipes: Recipe[]
+  allRecipes: Recipe[],
+  options?: { includeExtras?: boolean }
 ): AggregatedShoppingItem[] {
+  const includeExtras = options?.includeExtras ?? true;
   const recipeMap = new Map<string, Recipe>();
   for (const r of allRecipes) {
     recipeMap.set(r.id, r);
@@ -153,10 +155,33 @@ export function buildShoppingList(
     }
   }
 
-  const items = Array.from(map.values()).map((it) => ({
+  const items: AggregatedShoppingItem[] = Array.from(map.values()).map((it) => ({
     ...it,
     displayAmount: formatScaledAmount(it.totalAmount, it.unit),
   }));
+
+  if (includeExtras) {
+    for (const extra of state.extraGroceries || []) {
+      const key = `extra::${extra.id}`;
+      items.push({
+        key,
+        item: extra.item.trim(),
+        category: extra.category,
+        totalAmount: null,
+        unit: "",
+        displayAmount: extra.amount?.trim() || "1×",
+        usedIn: [
+          {
+            mealTitle: "Extra",
+            recipeName: extra.note?.trim() || "Losse boodschap",
+            guestCount: 0,
+          },
+        ],
+        notes: extra.note?.trim() ? [extra.note.trim()] : [],
+        extraId: extra.id,
+      });
+    }
+  }
 
   items.sort((a, b) => {
     const catDiff =

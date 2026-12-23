@@ -96,6 +96,15 @@ export interface MealPlan {
 
 export type VoteValue = 1 | -1;
 
+export interface ExtraGroceryItem {
+  id: string;
+  item: string;
+  amount: string;
+  category: StoreCategory;
+  note?: string;
+  addedBy?: string;
+}
+
 export interface KerstraakState {
   year: number;
   allGuests: string[];
@@ -110,6 +119,7 @@ export interface KerstraakState {
   recipeOverrides?: Record<string, Partial<Recipe>>;
   checkedShoppingItems: Record<string, boolean>;
   pantryItems: Record<string, boolean>;
+  extraGroceries?: ExtraGroceryItem[];
   customRecipes: Recipe[];
   updatedAt: string;
 }
@@ -123,4 +133,5 @@ export interface AggregatedShoppingItem {
   displayAmount: string;
   usedIn: { mealTitle: string; recipeName: string; guestCount: number }[];
   notes: string[];
+  extraId?: string;
 }

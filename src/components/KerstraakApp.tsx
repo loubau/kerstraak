@@ -28,12 +28,17 @@ import {
 import {
   CourseSlot,
   CourseType,
+  ExtraGroceryItem,
   KerstraakState,
   MealId,
   Recipe,
   VoteValue,
 } from "@/lib/types";
-import { ALL_RECIPES, createDefaultState2026 } from "@/data/recipes";
+import {
+  ALL_RECIPES,
+  createDefaultState2026,
+  DEFAULT_EXTRA_GROCERIES,
+} from "@/data/recipes";
 import { analyzeMealFlow, getRecipeProfile } from "@/lib/scoring";
 import { RecipeModal } from "./RecipeModal";
 import { SlotEditModal } from "./SlotEditModal";
@@ -135,6 +140,10 @@ export function KerstraakApp() {
               "arch-buche-mary-berry",
               "fiona-jiaozi-lam-selderij-wortel",
             ],
+            extraGroceries:
+              data.state.extraGroceries !== undefined
+                ? data.state.extraGroceries
+                : DEFAULT_EXTRA_GROCERIES,
           });
         }
         if (data?.storageMode) setStorageMode(data.storageMode);
@@ -1192,6 +1201,7 @@ export function KerstraakApp() {
           <ShoppingListView
             state={state}
             allRecipes={allRecipes}
+            currentUser={currentUser}
             onToggleChecked={(key) =>
               updateState((prev) => ({
                 ...prev,
@@ -1214,6 +1224,20 @@ export function KerstraakApp() {
               updateState((prev) => ({
                 ...prev,
                 checkedShoppingItems: {},
+              }))
+            }
+            onAddExtraGrocery={(item: ExtraGroceryItem) =>
+              updateState((prev) => ({
+                ...prev,
+                extraGroceries: [...(prev.extraGroceries || []), item],
+              }))
+            }
+            onRemoveExtraGrocery={(id: string) =>
+              updateState((prev) => ({
+                ...prev,
+                extraGroceries: (prev.extraGroceries || []).filter(
+                  (e) => e.id !== id
+                ),
               }))
             }
           />

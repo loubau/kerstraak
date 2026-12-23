@@ -1,4 +1,4 @@
-import { CourseType, KerstraakState, Recipe } from "@/lib/types";
+import { CourseType, ExtraGroceryItem, KerstraakState, Recipe } from "@/lib/types";
 import { RECIPES_2026 } from "./recipes-2026";
 import { RECIPES_CHINESE_FINE } from "./recipes-chinese";
 import { RECIPES_FALLOW } from "./recipes-fallow";
@@ -124,6 +124,144 @@ export const PHOTO_SHORTLIST: {
     dish: "Gegrilde vijgen met amandelsabayon",
     recipeId: "arch-vijgen-amandelsabayon",
     reason: "Exacte likeur/wijn en amandelverwerking in de sabayon.",
+  },
+];
+
+export const DEFAULT_EXTRA_GROCERIES: ExtraGroceryItem[] = [
+  // Tijdens het koken & borrel
+  {
+    id: "ext-ovensnacks",
+    item: "Ovensnacks / afbakhapjes",
+    amount: "2 dozen",
+    category: "Kruideniers & Conserven",
+    note: "Middag tijdens het koken",
+  },
+  {
+    id: "ext-crackers",
+    item: "Crackers / toastjes",
+    amount: "2 pakken",
+    category: "Bakkerij & Brood",
+    note: "Borrel & pâté",
+  },
+  {
+    id: "ext-mayo",
+    item: "Lekkere mayonaise",
+    amount: "1 pot",
+    category: "Kruideniers & Conserven",
+    note: "Bij ovensnacks / borrel",
+  },
+  {
+    id: "ext-mousserende-wijn",
+    item: "Mousserende wijn (Champagne / Crémant / Prosecco)",
+    amount: "3 flessen",
+    category: "Drank & Wijn",
+    note: "Aperitief, koken & kerstochtend",
+  },
+  {
+    id: "ext-alcoholvrij",
+    item: "Alcoholvrije bubbels / wijn",
+    amount: "1–2 flessen",
+    category: "Drank & Wijn",
+    note: "Voor liefhebbers / tussendoor",
+  },
+  // Ontbijt & beleg
+  {
+    id: "ext-eieren-ontbijt",
+    item: "Eieren (ontbijt)",
+    amount: "12 stuks",
+    category: "Zuivel & Kaas",
+    note: "Kerstontbijt",
+  },
+  {
+    id: "ext-pate",
+    item: "Pâté (fijne & grove)",
+    amount: "2 stuks",
+    category: "Vlees & Gevogelte",
+    note: "Ontbijt & borrel",
+  },
+  {
+    id: "ext-san-daniele",
+    item: "San Daniele ham (veul!)",
+    amount: "3 pakjes",
+    category: "Vlees & Gevogelte",
+    note: "Ontbijt & borrel",
+  },
+  {
+    id: "ext-gekookte-ham",
+    item: "Gekookte / achterham",
+    amount: "1 pakje",
+    category: "Vlees & Gevogelte",
+    note: "Ontbijtbeleg",
+  },
+  {
+    id: "ext-gerookte-zalm",
+    item: "Gerookte zalm (ontbijt)",
+    amount: "200 g",
+    category: "Vis & Zeevruchten",
+    note: "Ontbijtbeleg (excl. Leonie)",
+  },
+  {
+    id: "ext-goede-boter",
+    item: "Goede roomboter (gezouten & ongezouten)",
+    amount: "3 pakjes",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt, tafel & extra voor koken",
+  },
+  {
+    id: "ext-clotted-cream",
+    item: "Clotted cream",
+    amount: "1–2 potjes",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt / bij scones",
+  },
+  {
+    id: "ext-lekkere-jam",
+    item: "Lekkere jam",
+    amount: "2 potten",
+    category: "Kruideniers & Conserven",
+    note: "Ontbijt / bij scones",
+  },
+  {
+    id: "ext-kaas-ontbijt",
+    item: "Extra belegen kaas & zacht kaasje (bijv. Brie)",
+    amount: "2 stuks",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt & borrel",
+  },
+  {
+    id: "ext-yoghurt-muesli",
+    item: "Verse yoghurt / hangop & goede muesli",
+    amount: "1 L + 1 zak",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt",
+  },
+  {
+    id: "ext-verse-melk",
+    item: "Verse volle melk",
+    amount: "2 L",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt & koffie",
+  },
+  {
+    id: "ext-brood-ontbijt",
+    item: "Zuurdesem- / boerenbrood & tulband of kerststol",
+    amount: "2 broden",
+    category: "Bakkerij & Brood",
+    note: "Ontbijt & brunch",
+  },
+  {
+    id: "ext-perssinaasappels",
+    item: "Perssinaasappels",
+    amount: "2 zakken",
+    category: "Groente & Fruit",
+    note: "Verse jus bij ontbijt",
+  },
+  {
+    id: "ext-mandarijnen",
+    item: "Kistje mandarijnen",
+    amount: "1 kistje",
+    category: "Groente & Fruit",
+    note: "Op tafel & ontbijt",
   },
 ];
 
@@ -394,6 +532,7 @@ export function createDefaultState2026(prefillAll = false): KerstraakState {
     ],
     checkedShoppingItems: {},
     pantryItems: {},
+    extraGroceries: DEFAULT_EXTRA_GROCERIES,
     customRecipes: [],
     updatedAt: new Date().toISOString(),
   };

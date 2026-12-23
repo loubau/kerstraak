@@ -7,16 +7,27 @@ import {
   ShoppingBasket,
   PackageCheck,
   RotateCcw,
+  Plus,
+  Trash2,
+  Sparkles,
 } from "lucide-react";
-import { KerstraakState, Recipe, StoreCategory } from "@/lib/types";
+import {
+  ExtraGroceryItem,
+  KerstraakState,
+  Recipe,
+  StoreCategory,
+} from "@/lib/types";
 import { buildShoppingList, STORE_CATEGORY_ORDER } from "@/lib/shopping";
 
 interface ShoppingListViewProps {
   state: KerstraakState;
   allRecipes: Recipe[];
+  currentUser: string;
   onToggleChecked: (key: string) => void;
   onTogglePantry: (key: string) => void;
   onClearChecks: () => void;
+  onAddExtraGrocery: (item: ExtraGroceryItem) => void;
+  onRemoveExtraGrocery: (id: string) => void;
 }
 
 const CATEGORY_EMOJI: Record<StoreCategory, string> = {
@@ -30,29 +41,130 @@ const CATEGORY_EMOJI: Record<StoreCategory, string> = {
   "Drank & Wijn": "🍷",
 };
 
+const QUICK_EXTRA_PRESETS: {
+  item: string;
+  amount: string;
+  category: StoreCategory;
+  note: string;
+}[] = [
+  {
+    item: "Ovensnacks",
+    amount: "2 dozen",
+    category: "Kruideniers & Conserven",
+    note: "Tijdens het koken",
+  },
+  {
+    item: "Eieren (ontbijt)",
+    amount: "12 stuks",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt",
+  },
+  {
+    item: "Pâté",
+    amount: "1 stuk",
+    category: "Vlees & Gevogelte",
+    note: "Ontbijt / borrel",
+  },
+  {
+    item: "San Daniele ham",
+    amount: "2 pakjes",
+    category: "Vlees & Gevogelte",
+    note: "Ontbijt / borrel",
+  },
+  {
+    item: "Goede roomboter",
+    amount: "2 pakjes",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt / tafel",
+  },
+  {
+    item: "Clotted cream",
+    amount: "1 potje",
+    category: "Zuivel & Kaas",
+    note: "Ontbijt / scones",
+  },
+  {
+    item: "Lekkere jam",
+    amount: "1 pot",
+    category: "Kruideniers & Conserven",
+    note: "Ontbijt",
+  },
+  {
+    item: "Mousserende wijn",
+    amount: "2 flessen",
+    category: "Drank & Wijn",
+    note: "Aperitief / borrel",
+  },
+  {
+    item: "Olijven & nootjes",
+    amount: "2 bakjes",
+    category: "Kruideniers & Conserven",
+    note: "Borrel",
+  },
+  {
+    item: "Koffiebonen & kerstthee",
+    amount: "1 pak",
+    category: "Kruideniers & Conserven",
+    note: "Ontbijt & na het diner",
+  },
+  {
+    item: "Bruiswater / Spa Rood",
+    amount: "4 flessen",
+    category: "Drank & Wijn",
+    note: "Aan tafel",
+  },
+  {
+    item: "Christmas Crackers",
+    amount: "1 doos",
+    category: "Kruideniers & Conserven",
+    note: "Kersttafel",
+  },
+];
+
 export function ShoppingListView({
   state,
   allRecipes,
+  currentUser,
   onToggleChecked,
   onTogglePantry,
   onClearChecks,
+  onAddExtraGrocery,
+  onRemoveExtraGrocery,
 }: ShoppingListViewProps) {
   const [selectedMealFilter, setSelectedMealFilter] = useState<string>("all");
   const [hidePantry, setHidePantry] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const filteredState = useMemo<KerstraakState>(() => {
-    if (selectedMealFilter === "all") return state;
-    return {
-      ...state,
-      meals: state.meals.filter((m) => m.id === selectedMealFilter),
-    };
-  }, [state, selectedMealFilter]);
-
-  const items = useMemo(
-    () => buildShoppingList(filteredState, allRecipes),
-    [filteredState, allRecipes]
+  // Add extra form state
+  const [extraName, setExtraName] = useState("");
+  const [extraAmount, setExtraAmount] = useState("");
+  const [extraCategory, setExtraCategory] = useState<StoreCategory>(
+    "Kruideniers & Conserven"
   );
+  const [extraNote, setExtraNote] = useState("");
+
+  const extraCount = (state.extraGroceries || []).length;
+
+  const items = useMemo(() => {
+    if (selectedMealFilter === "extras") {
+      return buildShoppingList(
+        { ...state, meals: [] },
+        allRecipes,
+        { includeExtras: true }
+      );
+    }
+    if (selectedMealFilter === "all") {
+      return buildShoppingList(state, allRecipes, { includeExtras: true });
+    }
+    return buildShoppingList(
+      {
+        ...state,
+        meals: state.meals.filter((m) => m.id === selectedMealFilter),
+      },
+      allRecipes,
+      { includeExtras: false }
+    );
+  }, [state, allRecipes, selectedMealFilter]);
 
   const visibleItems = useMemo(
     () =>
@@ -74,11 +186,49 @@ export function ShoppingListView({
     (i) => state.checkedShoppingItems[i.key]
   ).length;
 
+  const existingExtraNames = useMemo(
+    () =>
+      new Set(
+        (state.extraGroceries || []).map((e) => e.item.trim().toLowerCase())
+      ),
+    [state.extraGroceries]
+  );
+
+  function handleAddExtra(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = extraName.trim();
+    if (!trimmed) return;
+    onAddExtraGrocery({
+      id: `ext-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      item: trimmed,
+      amount: extraAmount.trim() || "1×",
+      category: extraCategory,
+      note: extraNote.trim() || undefined,
+      addedBy: currentUser,
+    });
+    setExtraName("");
+    setExtraAmount("");
+    setExtraNote("");
+  }
+
+  function handleQuickAddPreset(preset: (typeof QUICK_EXTRA_PRESETS)[number]) {
+    onAddExtraGrocery({
+      id: `ext-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      item: preset.item,
+      amount: preset.amount,
+      category: preset.category,
+      note: preset.note,
+      addedBy: currentUser,
+    });
+  }
+
   function handleCopyList() {
     const lines: string[] = [
       `KERSTRAAK ${state.year} — BOODSCHAPPENLIJST`,
       selectedMealFilter === "all"
-        ? "(Alle maaltijden, automatisch geschaald op gasten)"
+        ? "(Alle maaltijden + extra's, automatisch geschaald op gasten)"
+        : selectedMealFilter === "extras"
+        ? "(Alleen losse extra's)"
         : `(${state.meals.find((m) => m.id === selectedMealFilter)?.title})`,
       "",
     ];
@@ -98,6 +248,10 @@ export function ShoppingListView({
     setTimeout(() => setCopied(false), 2200);
   }
 
+  const remainingPresets = QUICK_EXTRA_PRESETS.filter(
+    (p) => !existingExtraNames.has(p.item.toLowerCase())
+  );
+
   return (
     <div className="space-y-6">
       {/* Header & Controls */}
@@ -110,7 +264,7 @@ export function ShoppingListView({
             </h2>
             <p className="text-sm text-[#6B6156] mt-1">
               Alle ingrediënten worden automatisch opgeteld en geschaald op het
-              aantal gasten per maaltijd.
+              aantal gasten per maaltijd — plus losse extra&rsquo;s.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -155,6 +309,17 @@ export function ShoppingListView({
             >
               Hele Kerst ({items.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setSelectedMealFilter("extras")}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                selectedMealFilter === "extras"
+                  ? "bg-[#7C2332] text-[#FAF7F2]"
+                  : "bg-[#7C2332]/10 text-[#7C2332] hover:bg-[#7C2332]/20"
+              }`}
+            >
+              Extra&rsquo;s ({extraCount})
+            </button>
             {state.meals.map((m) => (
               <button
                 key={m.id}
@@ -188,6 +353,85 @@ export function ShoppingListView({
         </div>
       </div>
 
+      {/* Add Extra Groceries (not on the menu) */}
+      <div className="rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 className="font-serif text-base font-semibold text-[#1E1C1A] flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4 text-[#B88A38]" />
+              Losse extra&rsquo;s toevoegen (niet op het menu)
+            </h3>
+            <p className="text-xs text-[#6B6156]">
+              Ovensnacks voor tijdens het koken, ontbijtbeleg, goede boter, bubbels, etc.
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleAddExtra}
+          className="grid gap-2 sm:grid-cols-12 items-center"
+        >
+          <input
+            type="text"
+            value={extraName}
+            onChange={(e) => setExtraName(e.target.value)}
+            placeholder="Product (bijv. Ovensnacks, San Daniele, Clotted cream...)"
+            className="sm:col-span-4 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+          />
+          <input
+            type="text"
+            value={extraAmount}
+            onChange={(e) => setExtraAmount(e.target.value)}
+            placeholder="Aantal (bijv. 2 pakjes)"
+            className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+          />
+          <select
+            value={extraCategory}
+            onChange={(e) => setExtraCategory(e.target.value as StoreCategory)}
+            className="sm:col-span-3 rounded-xl border border-[#DED4C4] bg-white px-2.5 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+          >
+            {STORE_CATEGORY_ORDER.map((cat) => (
+              <option key={cat} value={cat}>
+                {CATEGORY_EMOJI[cat]} {cat}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={extraNote}
+            onChange={(e) => setExtraNote(e.target.value)}
+            placeholder="Notitie (bijv. Ontbijt)"
+            className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!extraName.trim()}
+            className="sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B3A2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#142D22] disabled:opacity-40 transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span className="sm:hidden">Toevoegen</span>
+          </button>
+        </form>
+
+        {remainingPresets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C8073] mr-1">
+              Snel toevoegen:
+            </span>
+            {remainingPresets.map((preset) => (
+              <button
+                key={preset.item}
+                type="button"
+                onClick={() => handleQuickAddPreset(preset)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-[11px] font-medium text-[#4A423A] hover:border-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+              >
+                <Plus className="h-3 w-3" /> {preset.item}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Category columns */}
       <div className="grid gap-5 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([category, catItems]) => (
@@ -209,6 +453,7 @@ export function ShoppingListView({
               {catItems.map((it) => {
                 const isChecked = Boolean(state.checkedShoppingItems[it.key]);
                 const isPantry = Boolean(state.pantryItems[it.key]);
+                const isExtra = Boolean(it.extraId);
                 return (
                   <li
                     key={it.key}
@@ -233,15 +478,22 @@ export function ShoppingListView({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span
-                          className={`text-sm font-medium ${
-                            isChecked
-                              ? "line-through text-[#8C8073]"
-                              : "text-[#1E1C1A]"
-                          }`}
-                        >
-                          {it.item}
-                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`text-sm font-medium ${
+                              isChecked
+                                ? "line-through text-[#8C8073]"
+                                : "text-[#1E1C1A]"
+                            }`}
+                          >
+                            {it.item}
+                          </span>
+                          {isExtra && (
+                            <span className="shrink-0 rounded-full bg-[#7C2332]/10 px-1.5 py-0.2 text-[10px] font-semibold text-[#7C2332]">
+                              Extra
+                            </span>
+                          )}
+                        </div>
                         <span className="shrink-0 rounded bg-[#F3EDE2] px-2 py-0.5 font-mono text-xs font-semibold text-[#1B3A2D]">
                           {it.displayAmount}
                         </span>
@@ -252,19 +504,31 @@ export function ShoppingListView({
                             .map((u) => `${u.mealTitle}: ${u.recipeName}`)
                             .join(" · ")}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => onTogglePantry(it.key)}
-                          title="Markeer als al in huis / voorraad"
-                          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
-                            isPantry
-                              ? "bg-[#B88A38]/20 text-[#7E5A14]"
-                              : "text-[#9B9083] hover:bg-[#EFE8DC] hover:text-[#5A5147]"
-                          }`}
-                        >
-                          <PackageCheck className="h-3 w-3" />
-                          {isPantry ? "In huis" : "Al in huis?"}
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onTogglePantry(it.key)}
+                            title="Markeer als al in huis / voorraad"
+                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                              isPantry
+                                ? "bg-[#B88A38]/20 text-[#7E5A14]"
+                                : "text-[#9B9083] hover:bg-[#EFE8DC] hover:text-[#5A5147]"
+                            }`}
+                          >
+                            <PackageCheck className="h-3 w-3" />
+                            {isPantry ? "In huis" : "Al in huis?"}
+                          </button>
+                          {it.extraId && (
+                            <button
+                              type="button"
+                              onClick={() => onRemoveExtraGrocery(it.extraId!)}
+                              title="Verwijder extra boodschap"
+                              className="rounded p-0.5 text-[#B3A798] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </li>
