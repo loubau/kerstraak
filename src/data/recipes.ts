@@ -244,10 +244,10 @@ export const DEFAULT_EXTRA_GROCERIES: ExtraGroceryItem[] = [
   },
   {
     id: "ext-brood-ontbijt",
-    item: "Zuurdesem- / boerenbrood & tulband of kerststol",
-    amount: "2 broden",
+    item: "Goede afbakbroden (Hanos) & tulband / kerststol",
+    amount: "3–4 broden",
     category: "Bakkerij & Brood",
-    note: "Ontbijt & brunch",
+    note: "Ontbijt & brunch (Hanos)",
   },
   {
     id: "ext-perssinaasappels",

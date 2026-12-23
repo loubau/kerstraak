@@ -33,6 +33,115 @@ function normalizeUnit(unit: string): { canonical: string; factor: number } {
   return { canonical: u, factor: 1 };
 }
 
+/**
+ * Strip parenthetical prep notes like "(gepeld, gehalveerd)" or "(fijne brunoise)"
+ * and merge common Dutch ingredient synonyms so the shopping list doesn't split
+ * e.g. shallots, butter, eggs, or garlic into 4 separate rows.
+ */
+function canonicalizeIngredientName(raw: string): { keyName: string; displayName: string } {
+  const withoutParens = raw.replace(/\s*\([^)]*\)/g, "").trim();
+  const base = withoutParens || raw.trim();
+  const low = base.toLowerCase();
+
+  // Merge common variants even when recipes include minor seasoning/garnish suffixes
+  if (/sesamzaad/.test(low) && !/sojasaus/.test(low)) {
+    return { keyName: "geroosterd sesamzaad", displayName: "Geroosterd sesamzaad (wit & zwart)" };
+  }
+  if (/^citroen(sap|en)?(\s*(&|of)\s*(yuzusap|zwarte peper|snufje fijn zout))?$/.test(low) || /^biologische\s+citroen(en)?$/.test(low)) {
+    return { keyName: "citroenen", displayName: "Citroenen / citroensap" };
+  }
+  if (/^maldon\s+zeezoutvlokken/.test(low)) {
+    return { keyName: "maldon zeezout & peper", displayName: "Maldon zeezoutvlokken & peper" };
+  }
+  if (/^cr[eè]me\s+fra[iî]che/.test(low)) {
+    return { keyName: "creme fraiche", displayName: "Crème fraîche" };
+  }
+
+  // Only map single-ingredient items (don't collapse compound items with "&")
+  if (!low.includes("&") && !low.includes(" en ")) {
+    if (/^(banaan-?\s*of\s*gewone\s*)?sjalot(ten)?$|^banaansjalot(ten)?$/.test(low)) {
+      return { keyName: "sjalotten", displayName: "Sjalotten" };
+    }
+    if (/^(ijskoude\s+|ongezouten\s+|boeren)?(room)?boter$/.test(low) || low === "ongezouten boerenroomboter" || low === "ijskoude ongezouten roomboter") {
+      return { keyName: "ongezouten roomboter", displayName: "Ongezouten roomboter" };
+    }
+    if (/^(zeer\s+verse\s+|grote\s+|dagverse\s+)?(vrije-uitloop|boerderij)?eieren$/.test(low)) {
+      return { keyName: "eieren", displayName: "Vrije-uitloopeieren" };
+    }
+    if (/^(verse\s+)?knoflook(tenen)?$/.test(low)) {
+      return { keyName: "knoflook", displayName: "Knoflook" };
+    }
+    if (/^(verse\s+)?slagroom$/.test(low)) {
+      return { keyName: "slagroom", displayName: "Slagroom (min. 35% vet)" };
+    }
+    if (/^(ijskoude\s+|verse\s+)?volle melk$/.test(low)) {
+      return { keyName: "volle melk", displayName: "Volle melk" };
+    }
+    if (/^(fijne\s+)?kristalsuiker$/.test(low)) {
+      return { keyName: "kristalsuiker", displayName: "Fijne kristalsuiker" };
+    }
+    if (/^patentbloem$/.test(low)) {
+      return { keyName: "patentbloem", displayName: "Patentbloem" };
+    }
+    if (/^(verse\s+)?cranberries$/.test(low)) {
+      return { keyName: "verse cranberries", displayName: "Verse cranberries" };
+    }
+    if (/^witte\s+(shiro\s+)?miso$|^zoete\s+witte\s+shiro\s+miso$/.test(low)) {
+      return { keyName: "witte shiro miso", displayName: "Witte shiro miso" };
+    }
+    if (/^verse\s+gember$/.test(low)) {
+      return { keyName: "verse gember", displayName: "Verse gember" };
+    }
+    if (/^bosui(en)?$/.test(low)) {
+      return { keyName: "bosui", displayName: "Bosui" };
+    }
+    if (/^eidooier(s)?$/.test(low)) {
+      return { keyName: "eidooiers", displayName: "Eidooiers (eieren)" };
+    }
+    if (/^shaoxing\s+rijstwijn$/.test(low)) {
+      return { keyName: "shaoxing rijstwijn", displayName: "Shaoxing rijstwijn" };
+    }
+    if (/^lichte\s+sojasaus$/.test(low)) {
+      return { keyName: "lichte sojasaus", displayName: "Lichte sojasaus" };
+    }
+    if (/^geroosterde\s+sesamolie$/.test(low)) {
+      return { keyName: "geroosterde sesamolie", displayName: "Geroosterde sesamolie" };
+    }
+    if (/^hele\s+steranijs$|^steranijs$/.test(low)) {
+      return { keyName: "steranijs", displayName: "Hele steranijs" };
+    }
+    if (/^(granny\s+smith\s+)?appels?$/.test(low)) {
+      return { keyName: "appels", displayName: "Appels (Granny Smith / Braeburn)" };
+    }
+    if (/^(geroosterde\s+)?walnoten$/.test(low)) {
+      return { keyName: "walnoten", displayName: "Walnoten" };
+    }
+    if (/^(ambachtelijk\s+|boeren)?(zuur)?desembrood$/.test(low)) {
+      return { keyName: "zuurdesembrood", displayName: "Zuurdesembrood" };
+    }
+    if (/^(stevige\s+gelijke\s+)?prei(en)?$/.test(low)) {
+      return { keyName: "prei", displayName: "Prei" };
+    }
+    if (/^(stevige\s+)?witlof(stronken)?$/.test(low)) {
+      return { keyName: "witlof", displayName: "Witlof" };
+    }
+    if (/^(stevige\s+)?winterperen$/.test(low)) {
+      return { keyName: "winterperen", displayName: "Winterperen" };
+    }
+    if (/^(mooie\s+)?spitskool$/.test(low)) {
+      return { keyName: "spitskool", displayName: "Spitskool" };
+    }
+    if (/^(dikke\s+)?koningsoesterzwammen$/.test(low)) {
+      return { keyName: "koningsoesterzwammen", displayName: "Koningsoesterzwammen" };
+    }
+    if (/^(verse\s+vlezige\s+paarse\s+|verse\s+)?vijgen$/.test(low)) {
+      return { keyName: "verse vijgen", displayName: "Verse vijgen" };
+    }
+  }
+
+  return { keyName: low, displayName: base };
+}
+
 export function formatScaledAmount(amount: number | null, unit: string): string {
   if (amount === null || Number.isNaN(amount)) {
     return unit ? unit : "naar smaak";
@@ -79,6 +188,15 @@ export function scaleIngredientAmount(
   return (amount * safeGuests) / safeBase;
 }
 
+interface MergedAccumulator {
+  key: string;
+  item: string;
+  category: StoreCategory;
+  unitTotals: Map<string, number | null>;
+  usedIn: { mealTitle: string; recipeName: string; guestCount: number }[];
+  notes: string[];
+}
+
 export function buildShoppingList(
   state: KerstraakState,
   allRecipes: Recipe[],
@@ -90,10 +208,12 @@ export function buildShoppingList(
     recipeMap.set(r.id, r);
   }
   for (const r of state.customRecipes || []) {
-    recipeMap.set(r.id, r);
+    if (!recipeMap.has(r.id)) {
+      recipeMap.set(r.id, r);
+    }
   }
 
-  const map = new Map<string, AggregatedShoppingItem>();
+  const map = new Map<string, MergedAccumulator>();
 
   for (const meal of state.meals) {
     const guestCount = Math.max(1, meal.guests.length);
@@ -104,8 +224,8 @@ export function buildShoppingList(
 
       for (const ing of recipe.ingredients) {
         const { canonical, factor } = normalizeUnit(ing.unit);
-        const normItem = ing.item.trim().toLowerCase();
-        const key = `${ing.category}::${normItem}::${canonical}`;
+        const { keyName, displayName } = canonicalizeIngredientName(ing.item);
+        const key = `${ing.category}::${keyName}`;
 
         const scaledBase = scaleIngredientAmount(
           ing.amount,
@@ -117,9 +237,16 @@ export function buildShoppingList(
 
         const existing = map.get(key);
         if (existing) {
+          const prevAmt = existing.unitTotals.get(canonical);
           if (canonicalAmount !== null) {
-            existing.totalAmount = (existing.totalAmount ?? 0) + canonicalAmount;
+            existing.unitTotals.set(
+              canonical,
+              (prevAmt ?? 0) + canonicalAmount
+            );
+          } else if (!existing.unitTotals.has(canonical)) {
+            existing.unitTotals.set(canonical, null);
           }
+
           const alreadyListed = existing.usedIn.some(
             (u) => u.mealTitle === meal.title && u.recipeName === recipe.name
           );
@@ -134,13 +261,13 @@ export function buildShoppingList(
             existing.notes.push(ing.note);
           }
         } else {
+          const unitTotals = new Map<string, number | null>();
+          unitTotals.set(canonical, canonicalAmount);
           map.set(key, {
             key,
-            item: ing.item.trim(),
+            item: displayName,
             category: ing.category,
-            totalAmount: canonicalAmount,
-            unit: canonical,
-            displayAmount: "",
+            unitTotals,
             usedIn: [
               {
                 mealTitle: meal.title,
@@ -155,10 +282,26 @@ export function buildShoppingList(
     }
   }
 
-  const items: AggregatedShoppingItem[] = Array.from(map.values()).map((it) => ({
-    ...it,
-    displayAmount: formatScaledAmount(it.totalAmount, it.unit),
-  }));
+  const items: AggregatedShoppingItem[] = Array.from(map.values()).map((acc) => {
+    const parts: string[] = [];
+    for (const [unit, total] of acc.unitTotals.entries()) {
+      if (total === null && acc.unitTotals.size > 1) continue;
+      parts.push(formatScaledAmount(total, unit));
+    }
+    const firstEntry = acc.unitTotals.entries().next().value as
+      | [string, number | null]
+      | undefined;
+    return {
+      key: acc.key,
+      item: acc.item,
+      category: acc.category,
+      totalAmount: firstEntry ? firstEntry[1] : null,
+      unit: firstEntry ? firstEntry[0] : "",
+      displayAmount: parts.join(" + ") || "naar smaak",
+      usedIn: acc.usedIn,
+      notes: acc.notes,
+    };
+  });
 
   if (includeExtras) {
     for (const extra of state.extraGroceries || []) {

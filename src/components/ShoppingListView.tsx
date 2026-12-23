@@ -498,8 +498,8 @@ export function ShoppingListView({
                           {it.displayAmount}
                         </span>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] text-[#8C8073] truncate">
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-[11px] text-[#8C8073] truncate">
                           {it.usedIn
                             .map((u) => `${u.mealTitle}: ${u.recipeName}`)
                             .join(" · ")}
@@ -509,13 +509,13 @@ export function ShoppingListView({
                             type="button"
                             onClick={() => onTogglePantry(it.key)}
                             title="Markeer als al in huis / voorraad"
-                            className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap ${
                               isPantry
-                                ? "bg-[#B88A38]/20 text-[#7E5A14]"
-                                : "text-[#9B9083] hover:bg-[#EFE8DC] hover:text-[#5A5147]"
+                                ? "border-[#B88A38]/40 bg-[#B88A38]/20 text-[#7E5A14]"
+                                : "border-[#E5DBC9] bg-white text-[#7A6F63] hover:border-[#B88A38] hover:bg-[#FAF7F2] hover:text-[#5A5147]"
                             }`}
                           >
-                            <PackageCheck className="h-3 w-3" />
+                            <PackageCheck className="h-3 w-3 shrink-0" />
                             {isPantry ? "In huis" : "Al in huis?"}
                           </button>
                           {it.extraId && (
