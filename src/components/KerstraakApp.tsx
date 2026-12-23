@@ -44,6 +44,7 @@ import { ShoppingListView } from "./ShoppingListView";
 import { WineCardView } from "./WineCardView";
 import { AiChefDrawer } from "./AiChefDrawer";
 import { DishThumb } from "./DishThumb";
+import { AddDishModal } from "./AddDishModal";
 
 type ActiveTab = "vote" | "menu" | "cook" | "shopping" | "wine";
 
@@ -74,6 +75,7 @@ export function KerstraakApp() {
   const [newGuestName, setNewGuestName] = useState("");
   const [showAddGuest, setShowAddGuest] = useState(false);
   const [showAddSlot, setShowAddSlot] = useState(false);
+  const [showAddDishModal, setShowAddDishModal] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [menuViewMode, setMenuViewMode] = useState<"board" | "day">("board");
   const [editingTarget, setEditingTarget] = useState<{
@@ -185,7 +187,11 @@ export function KerstraakApp() {
 
   const allRecipes = useMemo(() => {
     const overrides = state.recipeOverrides || {};
-    return [...ALL_RECIPES, ...(state.customRecipes || [])].map((r) =>
+    const builtInIds = new Set(ALL_RECIPES.map((r) => r.id));
+    const uniqueCustom = (state.customRecipes || []).filter(
+      (r) => !builtInIds.has(r.id)
+    );
+    return [...ALL_RECIPES, ...uniqueCustom].map((r) =>
       overrides[r.id] ? { ...r, ...overrides[r.id], id: r.id } : r
     );
   }, [state.customRecipes, state.recipeOverrides]);
@@ -375,6 +381,34 @@ export function KerstraakApp() {
     }));
   }
 
+  function handleUpdateSlotWine(
+    mealId: MealId,
+    slotId: string,
+    selectedWine: string | null,
+    wineBottles?: number | null
+  ) {
+    updateState((prev) => ({
+      ...prev,
+      meals: prev.meals.map((m) =>
+        m.id !== mealId
+          ? m
+          : {
+              ...m,
+              slots: m.slots.map((s) =>
+                s.id === slotId
+                  ? {
+                      ...s,
+                      selectedWine: selectedWine?.trim() || null,
+                      wineBottles:
+                        wineBottles === undefined ? s.wineBottles : wineBottles,
+                    }
+                  : s
+              ),
+            }
+      ),
+    }));
+  }
+
   function handleMoveOrSwapSlot(
     fromMealId: MealId,
     fromSlotId: string,
@@ -390,8 +424,12 @@ export function KerstraakApp() {
 
       const srcRecipe = fromSlot.recipeId;
       const srcChef = fromSlot.assignedChef ?? null;
+      const srcWine = fromSlot.selectedWine ?? null;
+      const srcBottles = fromSlot.wineBottles ?? null;
       const dstRecipe = toSlot.recipeId;
       const dstChef = toSlot.assignedChef ?? null;
+      const dstWine = toSlot.selectedWine ?? null;
+      const dstBottles = toSlot.wineBottles ?? null;
 
       return {
         ...prev,
@@ -401,10 +439,22 @@ export function KerstraakApp() {
             ...m,
             slots: m.slots.map((s) => {
               if (m.id === fromMealId && s.id === fromSlotId) {
-                return { ...s, recipeId: dstRecipe, assignedChef: dstChef };
+                return {
+                  ...s,
+                  recipeId: dstRecipe,
+                  assignedChef: dstChef,
+                  selectedWine: dstWine,
+                  wineBottles: dstBottles,
+                };
               }
               if (m.id === toMealId && s.id === toSlotId) {
-                return { ...s, recipeId: srcRecipe, assignedChef: srcChef };
+                return {
+                  ...s,
+                  recipeId: srcRecipe,
+                  assignedChef: srcChef,
+                  selectedWine: srcWine,
+                  wineBottles: srcBottles,
+                };
               }
               return s;
             }),
@@ -680,6 +730,8 @@ export function KerstraakApp() {
                 <DesktopMenuBoard
                   state={state}
                   allRecipes={allRecipes}
+                  currentUser={currentUser}
+                  onAddSuggestion={handleAddSuggestion}
                   onDropRecipeToSlot={(mealId, slotId, recipeId) =>
                     handleSelectDish(mealId, slotId, recipeId)
                   }
@@ -953,10 +1005,20 @@ export function KerstraakApp() {
                                     : "Live afmaken"}
                                 </span>
                               )}
-                              {!recipe.winePairing.primary.startsWith("Volgt het") && (
-                                <span className="inline-flex items-center gap-1 text-[#7C2332]">
+                              {(slot.selectedWine ||
+                                !recipe.winePairing.primary.startsWith(
+                                  "Volgt het"
+                                )) && (
+                                <span
+                                  className={`inline-flex items-center gap-1 ${
+                                    slot.selectedWine
+                                      ? "rounded-full bg-[#7C2332]/10 px-2 py-0.5 font-semibold text-[#7C2332]"
+                                      : "text-[#7C2332]"
+                                  }`}
+                                >
                                   <Wine className="h-3 w-3" />
-                                  {recipe.winePairing.primary}
+                                  {slot.selectedWine ||
+                                    recipe.winePairing.primary}
                                 </span>
                               )}
                               {showLeonieNote && (
@@ -1019,13 +1081,22 @@ export function KerstraakApp() {
               {/* Footer: Add Slot + Quick Fill + Notes */}
               <div className="border-t border-[#EFE8DC] bg-[#FAF7F2]/60 px-4 py-4 sm:px-6 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSlot((s) => !s)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#C7B9A4] bg-white px-3 py-1.5 text-xs font-semibold text-[#4A423A] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Gang toevoegen
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSlot((s) => !s)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#C7B9A4] bg-white px-3 py-1.5 text-xs font-semibold text-[#4A423A] hover:border-[#1B3A2D] hover:text-[#1B3A2D]"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Gang toevoegen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddDishModal(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3A2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#142D22] transition-colors"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Nieuw gerecht
+                    </button>
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
@@ -1156,6 +1227,7 @@ export function KerstraakApp() {
             onInspectRecipe={(recipe, guestCount, mealTitle) =>
               setInspectedRecipe({ recipe, guestCount, mealTitle })
             }
+            onUpdateSlotWine={handleUpdateSlotWine}
           />
         )}
       </main>
@@ -1187,6 +1259,7 @@ export function KerstraakApp() {
         meal={editingMeal}
         slot={editingSlot}
         allRecipes={allRecipes}
+        currentUser={currentUser}
         onClose={() => setEditingTarget(null)}
         onSelectRecipe={(rid) =>
           editingTarget &&
@@ -1197,6 +1270,16 @@ export function KerstraakApp() {
           handleAssignChef(editingTarget.mealId, editingTarget.slotId, chef)
         }
         onToggleFixed={handleToggleFixed}
+        onAddSuggestion={handleAddSuggestion}
+        onUpdateWine={(wine, bottles) =>
+          editingTarget &&
+          handleUpdateSlotWine(
+            editingTarget.mealId,
+            editingTarget.slotId,
+            wine,
+            bottles
+          )
+        }
         onUpdateSlotMeta={(label, courses) =>
           editingTarget &&
           handleUpdateSlotMeta(
@@ -1210,6 +1293,16 @@ export function KerstraakApp() {
           editingTarget &&
           handleRemoveSlot(editingTarget.mealId, editingTarget.slotId)
         }
+      />
+
+      <AddDishModal
+        open={showAddDishModal}
+        onClose={() => setShowAddDishModal(false)}
+        currentUser={currentUser}
+        defaultCourses={["hoofd"]}
+        title="Nieuw gerecht toevoegen"
+        submitLabel="Toevoegen aan menu-opties"
+        onCreateRecipe={handleAddSuggestion}
       />
 
       <RecipeModal

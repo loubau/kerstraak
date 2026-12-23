@@ -45,8 +45,11 @@ export function buildMenuContextMarkdown(
         }
         const chefStr = slot.assignedChef ? ` [Kok: ${slot.assignedChef}]` : "";
         const flagStr = flags.length ? ` [Leonie: ${flags.join(", ")}]` : "";
+        const wineStr = slot.selectedWine
+          ? `${slot.selectedWine} (gekozen${slot.wineBottles ? `, ${slot.wineBottles} flessen` : ""})`
+          : `${recipe.winePairing.primary} (suggestie)`;
         lines.push(
-          `- **${slot.label}**: ${recipe.name} (${recipe.chefSource})${chefStr} — Wijn: ${recipe.winePairing.primary}${flagStr}`
+          `- **${slot.label}**: ${recipe.name} (${recipe.chefSource})${chefStr} — Wijn: ${wineStr}${flagStr}`
         );
       } else {
         lines.push(`- **${slot.label}**: *(nog open)*`);

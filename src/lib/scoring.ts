@@ -264,6 +264,7 @@ export function getRecipeProfile(recipe: Recipe): RecipeCulinaryProfile {
       "arch-ballontine-spitskool-cantharel",
       "arch-biet-wellington",
       "arch-ree-wellington",
+      "2026-gordon-ramsay-beef-wellington",
     ].includes(recipe.id)
   ) {
     prepEase = "oven-finish";

@@ -12,19 +12,24 @@ import {
   ChefHat,
   Pin,
   Trash2,
+  Plus,
 } from "lucide-react";
 import { CourseSlot, CourseType, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { rankRecipesForSlot } from "@/lib/scoring";
+import { AddDishModal } from "./AddDishModal";
 
 interface SlotEditModalProps {
   state: KerstraakState;
   meal: MealPlan;
   slot: CourseSlot | null;
   allRecipes: Recipe[];
+  currentUser: string;
   onClose: () => void;
   onSelectRecipe: (recipeId: string | null) => void;
   onAssignChef: (chefName: string | null) => void;
   onToggleFixed: (recipeId: string) => void;
+  onAddSuggestion: (recipe: Recipe) => void;
+  onUpdateWine?: (selectedWine: string | null, wineBottles?: number | null) => void;
   onUpdateSlotMeta?: (label: string, allowedCourses: CourseType[]) => void;
   onRemoveSlot?: () => void;
 }
@@ -48,15 +53,19 @@ export function SlotEditModal({
   meal,
   slot,
   allRecipes,
+  currentUser,
   onClose,
   onSelectRecipe,
   onAssignChef,
   onToggleFixed,
+  onAddSuggestion,
+  onUpdateWine,
   onUpdateSlotMeta,
   onRemoveSlot,
 }: SlotEditModalProps) {
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"all" | "voted" | "2026" | "archive">("all");
+  const [showAddDishModal, setShowAddDishModal] = useState(false);
 
   const ranked = useMemo(() => {
     if (!slot) return [];
@@ -200,6 +209,71 @@ export function SlotEditModal({
             })}
           </div>
 
+          {onUpdateWine && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C2332] shrink-0">
+                  <Wine className="h-3.5 w-3.5" /> Wijn:
+                </span>
+                <input
+                  type="text"
+                  value={slot.selectedWine || ""}
+                  onChange={(e) =>
+                    onUpdateWine(e.target.value || null, slot.wineBottles ?? null)
+                  }
+                  placeholder={
+                    currentRecipe &&
+                    !currentRecipe.winePairing.primary.startsWith("Volgt het")
+                      ? `Suggestie: ${currentRecipe.winePairing.primary}`
+                      : "Kies of typ een eigen wijn..."
+                  }
+                  className="flex-1 rounded-lg border border-[#DED4C4] bg-white px-2.5 py-1 text-xs text-[#1E1C1A] focus:border-[#7C2332] focus:outline-none"
+                />
+                {slot.selectedWine && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateWine(null, null)}
+                    title="Wis gekozen wijn (terug naar suggestie)"
+                    className="rounded-lg p-1 text-[#8C8073] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              {currentRecipe &&
+                !currentRecipe.winePairing.primary.startsWith("Volgt het") &&
+                !currentRecipe.winePairing.primary.startsWith("Nog te bepalen") && (
+                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                    {[
+                      currentRecipe.winePairing.primary,
+                      ...(currentRecipe.winePairing.alternatives || []),
+                    ].map((sug) => {
+                      const active = slot.selectedWine === sug;
+                      return (
+                        <button
+                          key={sug}
+                          type="button"
+                          onClick={() =>
+                            onUpdateWine(
+                              active ? null : sug,
+                              slot.wineBottles ?? null
+                            )
+                          }
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                            active
+                              ? "bg-[#7C2332] text-white"
+                              : "bg-white border border-[#DED4C4] text-[#6B6156] hover:border-[#7C2332] hover:text-[#7C2332]"
+                          }`}
+                        >
+                          {sug}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+            </div>
+          )}
+
           {currentRecipe && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E5DBC9] bg-white px-3 py-2 text-xs">
               <div className="min-w-0 truncate">
@@ -242,28 +316,37 @@ export function SlotEditModal({
               className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto">
-            {(
-              [
-                { id: "all", label: "Beste match" },
-                { id: "voted", label: "Vast & 👍 gestemd" },
-                { id: "2026", label: "Nieuw 2026" },
-                { id: "archive", label: "Archief '21–'25" },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setSourceFilter(f.id)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                  sourceFilter === f.id
-                    ? "bg-[#1B3A2D] text-white"
-                    : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto">
+              {(
+                [
+                  { id: "all", label: "Beste match" },
+                  { id: "voted", label: "Vast & 👍 gestemd" },
+                  { id: "2026", label: "Nieuw 2026" },
+                  { id: "archive", label: "Archief '21–'25" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSourceFilter(f.id)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    sourceFilter === f.id
+                      ? "bg-[#1B3A2D] text-white"
+                      : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddDishModal(true)}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#142D22] transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" /> Nieuw gerecht
+            </button>
           </div>
         </div>
 
@@ -359,12 +442,39 @@ export function SlotEditModal({
           })}
 
           {ranked.length === 0 && (
-            <div className="p-8 text-center text-sm text-[#8C8073]">
-              Geen passende gerechten gevonden.
+            <div className="p-8 text-center space-y-3">
+              <p className="text-sm text-[#8C8073]">
+                Geen passende gerechten gevonden.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAddDishModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3A2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#142D22]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {query.trim()
+                  ? `“${query.trim()}” toevoegen als nieuw gerecht`
+                  : "Nieuw gerecht toevoegen"}
+              </button>
             </div>
           )}
         </div>
       </div>
+
+      <AddDishModal
+        open={showAddDishModal}
+        onClose={() => setShowAddDishModal(false)}
+        currentUser={currentUser}
+        defaultCourses={slot.allowedCourses}
+        defaultName={query}
+        title={`Nieuw gerecht voor ${slot.label}`}
+        submitLabel="Toevoegen & kiezen"
+        onCreateRecipe={(recipe) => {
+          onAddSuggestion(recipe);
+          onSelectRecipe(recipe.id);
+          onClose();
+        }}
+      />
     </div>
   );
 }

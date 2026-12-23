@@ -76,6 +76,8 @@ export interface CourseSlot {
   allowedCourses: CourseType[];
   recipeId: string | null;
   assignedChef?: string | null; // Who is in charge of cooking this dish
+  selectedWine?: string | null; // Chosen wine pairing for this course (overrides suggestion)
+  wineBottles?: number | null; // Optional custom bottle count
   note?: string;
 }
 

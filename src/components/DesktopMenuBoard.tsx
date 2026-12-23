@@ -25,10 +25,13 @@ import {
 } from "@/lib/types";
 import { COURSE_LABELS } from "@/data/recipes";
 import { DishThumb } from "./DishThumb";
+import { AddDishModal } from "./AddDishModal";
 
 interface DesktopMenuBoardProps {
   state: KerstraakState;
   allRecipes: Recipe[];
+  currentUser: string;
+  onAddSuggestion: (recipe: Recipe) => void;
   onDropRecipeToSlot: (mealId: MealId, slotId: string, recipeId: string) => void;
   onMoveOrSwapSlot: (
     fromMealId: MealId,
@@ -63,6 +66,8 @@ type DragPayload =
 export function DesktopMenuBoard({
   state,
   allRecipes,
+  currentUser,
+  onAddSuggestion,
   onDropRecipeToSlot,
   onMoveOrSwapSlot,
   onClearSlot,
@@ -80,6 +85,7 @@ export function DesktopMenuBoard({
     null
   );
   const [addingSlotMealId, setAddingSlotMealId] = useState<MealId | null>(null);
+  const [showAddDishModal, setShowAddDishModal] = useState(false);
 
   const recipeMap = useMemo(
     () => new Map(allRecipes.map((r) => [r.id, r])),
@@ -221,13 +227,17 @@ export function DesktopMenuBoard({
       {/* LEFT PALETTE COLUMN: Fixed & Liked on top, Rest below */}
       <aside className="w-72 shrink-0 sticky top-[68px] max-h-[calc(100vh-88px)] flex flex-col rounded-2xl border border-[#E5DBC9] bg-white shadow-xs overflow-hidden">
         <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] p-3 space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-1.5">
             <span className="font-serif text-sm font-semibold text-[#1E1C1A]">
               Sleep naar een gang
             </span>
-            <span className="text-[10px] text-[#8C8073]">
-              {likedAndFixed.length + otherRecipes.length} gerechten
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowAddDishModal(true)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-[#142D22] transition-colors shrink-0"
+            >
+              <Plus className="h-3 w-3" /> Nieuw gerecht
+            </button>
           </div>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8073]" />
@@ -536,13 +546,21 @@ export function DesktopMenuBoard({
                                       {slot.assignedChef}
                                     </span>
                                   )}
-                                  {!recipe.winePairing.primary.startsWith(
-                                    "Volgt het"
-                                  ) && (
-                                    <span className="inline-flex items-center gap-0.5 text-[#7C2332] truncate max-w-full">
+                                  {(slot.selectedWine ||
+                                    !recipe.winePairing.primary.startsWith(
+                                      "Volgt het"
+                                    )) && (
+                                    <span
+                                      className={`inline-flex items-center gap-0.5 truncate max-w-full ${
+                                        slot.selectedWine
+                                          ? "rounded-full bg-[#7C2332]/10 px-1.5 py-0.2 font-semibold text-[#7C2332]"
+                                          : "text-[#7C2332]"
+                                      }`}
+                                    >
                                       <Wine className="h-2.5 w-2.5 shrink-0" />
                                       <span className="truncate">
-                                        {recipe.winePairing.primary}
+                                        {slot.selectedWine ||
+                                          recipe.winePairing.primary}
                                       </span>
                                     </span>
                                   )}
@@ -605,6 +623,20 @@ export function DesktopMenuBoard({
           </div>
         ))}
       </div>
+
+      <AddDishModal
+        open={showAddDishModal}
+        onClose={() => setShowAddDishModal(false)}
+        currentUser={currentUser}
+        defaultCourses={courseFilter !== "all" ? [courseFilter] : ["hoofd"]}
+        defaultName={query}
+        title="Nieuw gerecht toevoegen"
+        submitLabel="Toevoegen aan lijst"
+        onCreateRecipe={(recipe) => {
+          onAddSuggestion(recipe);
+          setQuery("");
+        }}
+      />
     </div>
   );
 }

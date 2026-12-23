@@ -264,7 +264,7 @@ export function createDefaultState2026(prefillAll = false): KerstraakState {
             id: "k1d-hoofd",
             label: "Hoofdgerecht",
             allowedCourses: ["hoofd"],
-            recipeId: pick("2026-miso-boter-kip-prei-shaoxing"),
+            recipeId: pick("2026-gordon-ramsay-beef-wellington"),
           },
           {
             id: "k1d-bij-1",

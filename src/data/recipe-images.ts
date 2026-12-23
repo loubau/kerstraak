@@ -92,7 +92,8 @@ export const RECIPE_IMAGES: Record<string, string> = {
   "fallow-sprouts-sriracha-butter": "https://i.ytimg.com/vi/Uv0tGvKQsf4/hqdefault.jpg",
   "fallow-roast-potatoes": "https://i.ytimg.com/vi/nNO50oMLYHk/hqdefault.jpg",
   "fallow-chelsea-tart": "https://i.ytimg.com/vi/3efgN9jeCXw/hqdefault.jpg",
-  "ies-gepocheerde-peer-sabayon-koffiegranite": "https://lindenhoff.nl/cdn/shop/articles/Dessertluuk2-scaled_6159ef75-04c7-41ec-9948-e45608a37fe4.jpg?v=1760391021"
+  "ies-gepocheerde-peer-sabayon-koffiegranite": "https://lindenhoff.nl/cdn/shop/articles/Dessertluuk2-scaled_6159ef75-04c7-41ec-9948-e45608a37fe4.jpg?v=1760391021",
+  "2026-gordon-ramsay-beef-wellington": "https://i.ytimg.com/vi/1-Sg_XgUAwQ/hqdefault.jpg"
 };
 
 export const RECIPE_FALLBACK_VIDEO_URLS: Record<string, string> = {
@@ -160,5 +161,6 @@ export const RECIPE_FALLBACK_VIDEO_URLS: Record<string, string> = {
   "cn-bing-tang-winterpeer": "https://www.youtube.com/watch?v=hMn5HX8Cp-8",
   "fallow-miso-celeriac-fondant": "https://www.youtube.com/watch?v=ZeOA3nK5KaQ",
   "fallow-sprouts-sriracha-butter": "https://www.youtube.com/watch?v=Uv0tGvKQsf4",
-  "fallow-roast-potatoes": "https://www.youtube.com/watch?v=nNO50oMLYHk"
+  "fallow-roast-potatoes": "https://www.youtube.com/watch?v=nNO50oMLYHk",
+  "2026-gordon-ramsay-beef-wellington": "https://www.youtube.com/watch?v=1-Sg_XgUAwQ"
 };
