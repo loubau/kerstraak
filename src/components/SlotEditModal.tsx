@@ -106,11 +106,11 @@ export function SlotEditModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 pt-10 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 pt-2 sm:p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85dvh] sm:h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E5DBC9] bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        className="flex h-[96dvh] sm:h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E5DBC9] bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

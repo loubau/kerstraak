@@ -129,13 +129,13 @@ export function AddDishModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-10 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-2 sm:p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto"
+        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 max-h-[96dvh] overflow-y-auto"
       >
         <div className="mx-auto h-1 w-10 rounded-full bg-[#CFC4B2] sm:hidden -mt-1 mb-1" />
         <div className="flex items-center justify-between">
