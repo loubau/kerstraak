@@ -193,14 +193,7 @@ export function KerstraakApp() {
         hydratedRef.current = true;
         setIsHydrated(true);
       });
-    function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return () => {
+    return () => {
       active = false;
     };
   }, []);
@@ -640,11 +633,18 @@ export function KerstraakApp() {
     { id: "wine", label: "Wijnkaart", mobileLabel: "Wijn", icon: Wine },
   ];
 
+  // #29 Always reset scroll to top after switching tabs (post-render so height changes don't keep old scroll)
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [activeTab]);
+
   function switchTab(next: ActiveTab) {
     setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
   }
 
   return (
@@ -676,14 +676,7 @@ export function KerstraakApp() {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
-              function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return (
+              return (
                 <button
                   key={item.id}
                   type="button"
@@ -927,14 +920,7 @@ export function KerstraakApp() {
               {state.meals.map((meal) => {
                 const isSelected = meal.id === activeMeal.id;
                 const filledSlots = meal.slots.filter((s) => s.recipeId).length;
-                function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return (
+                return (
                   <button
                     key={meal.id}
                     type="button"
@@ -990,14 +976,7 @@ export function KerstraakApp() {
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {state.allGuests.map((guest) => {
                     const attending = activeMeal.guests.includes(guest);
-                    function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return (
+                    return (
                       <button
                         key={guest}
                         type="button"
@@ -1086,14 +1065,7 @@ export function KerstraakApp() {
                     recipe &&
                     (recipe.containsFishSeafood || recipe.containsOrganMeat);
 
-                  function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return (
+                  return (
                     <div
                       key={slot.id}
                       className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 hover:bg-[#FAF7F2]/50 transition-colors"
@@ -1480,14 +1452,7 @@ export function KerstraakApp() {
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
-          function switchTab(next: ActiveTab) {
-    setActiveTab(next);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-  }
-
-  return (
+          return (
             <button
               key={item.id}
               type="button"

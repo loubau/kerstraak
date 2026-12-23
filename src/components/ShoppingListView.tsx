@@ -342,7 +342,7 @@ export function ShoppingListView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Zoek ingrediënt of gerecht (bijv. spinazie, room, boter, eend)..."
+              placeholder="Zoek ingrediënt of gerecht..."
               className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-8 text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
             />
             {searchQuery && (
@@ -582,29 +582,30 @@ export function ShoppingListView({
                           {it.displayAmount}
                         </span>
                       </div>
-                      {/* #37 Dish labels on their own clean readable row */}
-                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#8C8073]">
-                        {it.usedIn.map((u, idx) => (
-                          <React.Fragment key={`${u.mealTitle}-${u.recipeName}-${idx}`}>
-                            {idx > 0 && <span className="text-[#C8BCA9]">·</span>}
-                            {!isExtra && onInspectRecipeByName ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onInspectRecipeByName(u.recipeName, u.mealTitle)
-                                }
-                                className="text-left hover:text-[#1B3A2D] hover:underline underline-offset-2"
-                                title={`Open recept: ${u.recipeName}`}
-                              >
-                                {u.mealTitle}: {u.recipeName}
-                              </button>
-                            ) : (
-                              <span>
-                                {u.mealTitle}: {u.recipeName}
-                              </span>
-                            )}
-                          </React.Fragment>
-                        ))}
+                      {/* #37 Dish labels as clean compact pills (no stray wrapping middots) */}
+                      <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-[#7A6F63]">
+                        {it.usedIn.map((u, idx) =>
+                          !isExtra && onInspectRecipeByName ? (
+                            <button
+                              key={`${u.mealTitle}-${u.recipeName}-${idx}`}
+                              type="button"
+                              onClick={() =>
+                                onInspectRecipeByName(u.recipeName, u.mealTitle)
+                              }
+                              className="rounded-md bg-[#FAF7F2] border border-[#EFE8DC] px-1.5 py-0.5 text-left hover:border-[#1B3A2D]/40 hover:text-[#1B3A2D] transition-colors"
+                              title={`Open recept: ${u.recipeName}`}
+                            >
+                              {u.mealTitle}: {u.recipeName}
+                            </button>
+                          ) : (
+                            <span
+                              key={`${u.mealTitle}-${u.recipeName}-${idx}`}
+                              className="rounded-md bg-[#FAF7F2] border border-[#EFE8DC] px-1.5 py-0.5"
+                            >
+                              {u.mealTitle}: {u.recipeName}
+                            </span>
+                          )
+                        )}
                       </div>
                       <div className="mt-1.5 flex items-center justify-end gap-1.5">
                           {!isPantry && (
