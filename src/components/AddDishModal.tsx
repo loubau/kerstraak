@@ -5,6 +5,7 @@ import { Camera, X } from "lucide-react";
 import { CourseType, Recipe } from "@/lib/types";
 import { COURSE_LABELS } from "@/data/recipes";
 import { compressRecipePhoto } from "@/lib/image-upload";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 
 const ALL_COURSE_OPTIONS: CourseType[] = [
   "hapje",
@@ -47,6 +48,8 @@ export function AddDishModal({
   const [newIsVeg, setNewIsVeg] = useState(false);
   const [newPhotos, setNewPhotos] = useState<string[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (open) {
@@ -129,15 +132,14 @@ export function AddDishModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/45 pt-2 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[60] flex items-stretch sm:items-center justify-center bg-[#FAF7F2] sm:bg-black/45 sm:p-4 sm:backdrop-blur-[2px]"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 max-h-[96dvh] overflow-y-auto"
+        className="w-full max-w-md sm:rounded-2xl sm:border sm:border-[#E5DBC9] bg-[#FAF7F2] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl space-y-4 h-[100dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto overscroll-contain"
       >
-        <div className="mx-auto h-1 w-10 rounded-full bg-[#CFC4B2] sm:hidden -mt-1 mb-1" />
         <div className="flex items-center justify-between">
           <h3 className="font-serif text-xl font-semibold text-[#1E1C1A]">
             {title}

@@ -17,6 +17,7 @@ import {
 import { CourseSlot, CourseType, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { rankRecipesForSlot } from "@/lib/scoring";
 import { matchesRecipeQuery } from "@/lib/search";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 import { AddDishModal } from "./AddDishModal";
 
 interface SlotEditModalProps {
@@ -70,6 +71,8 @@ export function SlotEditModal({
   const [sourceFilter, setSourceFilter] = useState<"all" | "voted" | "2026" | "archive">("all");
   const [showAddDishModal, setShowAddDishModal] = useState(false);
 
+  useBodyScrollLock(Boolean(slot));
+
   const ranked = useMemo(() => {
     if (!slot) return [];
     const allRanked = rankRecipesForSlot(state, meal, slot, allRecipes);
@@ -106,11 +109,11 @@ export function SlotEditModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 pt-2 sm:p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-[#FAF7F2] sm:bg-black/45 sm:p-4 sm:backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="flex h-[96dvh] sm:h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-[#E5DBC9] bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl"
+        className="flex h-[100dvh] sm:h-[85dvh] w-full max-w-2xl flex-col overflow-hidden sm:rounded-3xl sm:border sm:border-[#E5DBC9] bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -382,7 +385,7 @@ export function SlotEditModal({
         </div>
 
         {/* Ranked Candidate List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-[#EFE8DC] bg-white">
+        <div className="flex-1 overflow-y-auto overscroll-contain divide-y divide-[#EFE8DC] bg-white">
           {ranked.map((rec, idx) => {
             const { recipe, reasons } = rec;
             const isSelected = recipe.id === slot.recipeId;

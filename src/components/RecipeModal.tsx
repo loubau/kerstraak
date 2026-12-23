@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
   X,
   Wine,
@@ -13,11 +13,13 @@ import {
   ChefHat,
   Flame,
   NotebookPen,
+  ArrowLeft,
 } from "lucide-react";
 import { Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
 import { COURSE_LABELS } from "@/data/recipes";
 import { compressRecipePhoto } from "@/lib/image-upload";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 import { DishThumb } from "./DishThumb";
 
 interface RecipeModalProps {
@@ -41,7 +43,11 @@ export function RecipeModal({
   onStartCooking,
   onClose,
 }: RecipeModalProps) {
-  const [uploading, setUploading] = React.useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useBodyScrollLock(Boolean(recipe));
 
   if (!recipe) return null;
 
@@ -64,66 +70,89 @@ export function RecipeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/40 pt-2 sm:pt-0 backdrop-blur-[2px] transition-opacity"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center sm:justify-end bg-[#FAF7F2] sm:bg-black/40 sm:backdrop-blur-[2px] transition-opacity"
       onClick={onClose}
     >
       <div
-        className="relative h-[96dvh] sm:h-full w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl border-t sm:border-t-0 sm:border-l border-[#E5DBC9]"
+        ref={scrollRef}
+        onScroll={(e) => {
+          const top = e.currentTarget.scrollTop;
+          if (top > 72 && !scrolledPastTitle) setScrolledPastTitle(true);
+          else if (top <= 72 && scrolledPastTitle) setScrolledPastTitle(false);
+        }}
+        className="relative h-[100dvh] sm:h-full w-full max-w-2xl overflow-y-auto overscroll-contain bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:border-l sm:border-[#E5DBC9]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#CFC4B2] sm:hidden" />
-        {/* Top sticky header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E5DBC9] bg-[#FAF7F2]/95 px-5 py-4 sm:px-6 sm:py-5 backdrop-blur-md">
-          <div>
-            <div className="flex flex-wrap items-center gap-1.5 mb-2">
-              {recipe.isNew2026 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-2.5 py-0.5 text-[11px] font-medium text-[#FAF7F2]">
-                  <Sparkles className="h-3 w-3" /> Nieuw 2026 Fusion
-                </span>
-              )}
-              {recipe.isSignatureAnchor && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#B88A38]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#7E5A14]">
-                  ★ {recipe.id.startsWith("fiona") ? "Vast 2e Kerstdag (Fiona)" : "Vast bijgerecht (Ies)"}
-                </span>
-              )}
-              {recipe.courses.map((c) => (
-                <span
-                  key={c}
-                  className="rounded-full bg-[#EDE6D8] px-2.5 py-0.5 text-[11px] font-medium text-[#5A5147]"
-                >
-                  {COURSE_LABELS[c]}
-                </span>
-              ))}
-              {recipe.isVegetarian && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                  <Leaf className="h-3 w-3" /> Vega
-                </span>
-              )}
-            </div>
-            <h2 className="font-serif text-2xl font-semibold text-[#1E1C1A] leading-snug">
-              {recipe.name}
-            </h2>
-            <p className="mt-1 text-sm text-[#6B6156] flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1">
-                <ChefHat className="h-3.5 w-3.5" /> {recipe.chefSource}
-              </span>
-              {recipe.yearsUsed.length > 0 && (
-                <span className="text-xs text-[#8C8073]">
-                  · {recipe.yearsUsed.join(", ")}
-                </span>
-              )}
-            </p>
-          </div>
+        {/* Ultra-compact sticky top bar (44px): shows title only after scrolling past header */}
+        <div className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 border-b border-[#E5DBC9]/80 bg-[#FAF7F2]/95 px-3 sm:px-5 backdrop-blur-md">
           <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-[#1B3A2D] hover:bg-[#EAE1D2] transition-colors shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Terug</span>
+          </button>
+          <span
+            className={`min-w-0 flex-1 truncate text-center font-serif text-sm font-semibold text-[#1E1C1A] transition-opacity duration-150 ${
+              scrolledPastTitle ? "opacity-100" : "opacity-0 pointer-events-none"
+            }`}
+          >
+            {recipe.name}
+          </span>
+          <button
+            type="button"
             onClick={onClose}
             aria-label="Sluiten"
-            className="rounded-full p-2 text-[#6B6156] hover:bg-[#EAE1D2] hover:text-[#1E1C1A] transition-colors"
+            className="rounded-full p-1.5 text-[#6B6156] hover:bg-[#EAE1D2] hover:text-[#1E1C1A] transition-colors shrink-0"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        <div className="space-y-6 p-6">
+        {/* Non-sticky full title header (scrolls away cleanly so recipe gets full screen!) */}
+        <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-4 pt-4 pb-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-1.5 mb-2">
+            {recipe.isNew2026 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-2.5 py-0.5 text-[11px] font-medium text-[#FAF7F2]">
+                <Sparkles className="h-3 w-3" /> Nieuw 2026 Fusion
+              </span>
+            )}
+            {recipe.isSignatureAnchor && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#B88A38]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#7E5A14]">
+                ★ {recipe.id.startsWith("fiona") ? "Vast 2e Kerstdag (Fiona)" : "Vast bijgerecht (Ies)"}
+              </span>
+            )}
+            {recipe.courses.map((c) => (
+              <span
+                key={c}
+                className="rounded-full bg-[#EDE6D8] px-2.5 py-0.5 text-[11px] font-medium text-[#5A5147]"
+              >
+                {COURSE_LABELS[c]}
+              </span>
+            ))}
+            {recipe.isVegetarian && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                <Leaf className="h-3 w-3" /> Vega
+              </span>
+            )}
+          </div>
+          <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#1E1C1A] leading-snug">
+            {recipe.name}
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-[#6B6156] flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1">
+              <ChefHat className="h-3.5 w-3.5" /> {recipe.chefSource}
+            </span>
+            {recipe.yearsUsed.length > 0 && (
+              <span className="text-xs text-[#8C8073]">
+                · {recipe.yearsUsed.join(", ")}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="space-y-5 p-4 sm:p-6">
           {/* Dish Photo Banner */}
           {recipe.imageUrl && (
             <div className="overflow-hidden rounded-2xl border border-[#E5DBC9]">

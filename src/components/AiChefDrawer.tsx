@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { KerstraakState, Recipe } from "@/lib/types";
 import { buildMenuContextMarkdown } from "@/lib/ai-context";
+import { useBodyScrollLock } from "@/lib/use-scroll-lock";
 
 interface AiChefDrawerProps {
   open: boolean;
@@ -43,6 +44,7 @@ export function AiChefDrawer({
   geminiEnabled,
 }: AiChefDrawerProps) {
   const [tab, setTab] = useState<"chat" | "mcp">(geminiEnabled ? "chat" : "mcp");
+  useBodyScrollLock(open);
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
       role: "assistant",
