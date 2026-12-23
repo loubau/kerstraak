@@ -30,6 +30,7 @@ interface SlotEditModalProps {
   onToggleFixed: (recipeId: string) => void;
   onAddSuggestion: (recipe: Recipe) => void;
   onUpdateWine?: (selectedWine: string | null, wineBottles?: number | null) => void;
+  onUpdatePortionScale?: (scale: number) => void;
   onUpdateSlotMeta?: (label: string, allowedCourses: CourseType[]) => void;
   onRemoveSlot?: () => void;
 }
@@ -60,6 +61,7 @@ export function SlotEditModal({
   onToggleFixed,
   onAddSuggestion,
   onUpdateWine,
+  onUpdatePortionScale,
   onUpdateSlotMeta,
   onRemoveSlot,
 }: SlotEditModalProps) {
@@ -208,6 +210,39 @@ export function SlotEditModal({
               );
             })}
           </div>
+
+          {onUpdatePortionScale && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-[#5A5147] mr-1">
+                Portie:
+              </span>
+              {(
+                [
+                  { value: 1, label: "Vol (1×)" },
+                  { value: 0.75, label: "¾ gang" },
+                  { value: 0.6, label: "Klein (0,6×)" },
+                  { value: 0.5, label: "Half (½×)" },
+                  { value: 1.5, label: "Extra (1,5×)" },
+                ] as const
+              ).map((opt) => {
+                const active = (slot.portionScale ?? 1) === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onUpdatePortionScale(opt.value)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                      active
+                        ? "bg-[#1B3A2D] text-white"
+                        : "bg-white border border-[#DED4C4] text-[#5A5147] hover:border-[#1B3A2D]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {onUpdateWine && (
             <div className="space-y-1.5">

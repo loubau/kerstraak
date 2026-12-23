@@ -222,6 +222,7 @@ export function buildShoppingList(
       const recipe = recipeMap.get(slot.recipeId);
       if (!recipe) continue;
 
+      const portionScale = slot.portionScale ?? 1;
       for (const ing of recipe.ingredients) {
         const { canonical, factor } = normalizeUnit(ing.unit);
         const { keyName, displayName } = canonicalizeIngredientName(ing.item);
@@ -230,7 +231,7 @@ export function buildShoppingList(
         const scaledBase = scaleIngredientAmount(
           ing.amount,
           recipe.servings,
-          guestCount
+          guestCount * portionScale
         );
         const canonicalAmount =
           scaledBase !== null ? scaledBase * factor : null;

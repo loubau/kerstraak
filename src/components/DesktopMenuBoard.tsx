@@ -519,7 +519,11 @@ export function DesktopMenuBoard({
                                 onClick={() =>
                                   onInspectRecipe(
                                     recipe,
-                                    meal.guests.length,
+                                    Math.round(
+                                      meal.guests.length *
+                                        (slot.portionScale ?? 1) *
+                                        10
+                                    ) / 10,
                                     meal.title
                                   )
                                 }
@@ -546,6 +550,15 @@ export function DesktopMenuBoard({
                                       {slot.assignedChef}
                                     </span>
                                   )}
+                                  {slot.portionScale &&
+                                    slot.portionScale !== 1 && (
+                                      <span
+                                        title="Aangepaste gang-portiegrootte"
+                                        className="rounded-full bg-[#B88A38]/15 px-1.5 py-0.2 font-semibold text-[#7E5A14]"
+                                      >
+                                        {slot.portionScale}× portie
+                                      </span>
+                                    )}
                                   {(slot.selectedWine ||
                                     !recipe.winePairing.primary.startsWith(
                                       "Volgt het"

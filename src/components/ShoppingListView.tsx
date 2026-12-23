@@ -10,6 +10,8 @@ import {
   Plus,
   Trash2,
   Sparkles,
+  Pencil,
+  X,
 } from "lucide-react";
 import {
   ExtraGroceryItem,
@@ -25,6 +27,7 @@ interface ShoppingListViewProps {
   currentUser: string;
   onToggleChecked: (key: string) => void;
   onTogglePantry: (key: string) => void;
+  onSetPantryNote: (key: string, note: string | null) => void;
   onClearChecks: () => void;
   onAddExtraGrocery: (item: ExtraGroceryItem) => void;
   onRemoveExtraGrocery: (id: string) => void;
@@ -127,6 +130,7 @@ export function ShoppingListView({
   currentUser,
   onToggleChecked,
   onTogglePantry,
+  onSetPantryNote,
   onClearChecks,
   onAddExtraGrocery,
   onRemoveExtraGrocery,
@@ -134,6 +138,8 @@ export function ShoppingListView({
   const [selectedMealFilter, setSelectedMealFilter] = useState<string>("all");
   const [hidePantry, setHidePantry] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
+  const [draftNote, setDraftNote] = useState("");
 
   // Add extra form state
   const [extraName, setExtraName] = useState("");
@@ -239,7 +245,10 @@ export function ShoppingListView({
       if (remaining.length === 0) continue;
       lines.push(`${CATEGORY_EMOJI[cat]} ${cat.toUpperCase()}`);
       for (const it of remaining) {
-        lines.push(`- ${it.displayAmount} ${it.item}`);
+        const partial = state.pantryNotes?.[it.key];
+        lines.push(
+          `- ${it.displayAmount} ${it.item}${partial ? ` (${partial})` : ""}`
+        );
       }
       lines.push("");
     }
@@ -453,6 +462,8 @@ export function ShoppingListView({
               {catItems.map((it) => {
                 const isChecked = Boolean(state.checkedShoppingItems[it.key]);
                 const isPantry = Boolean(state.pantryItems[it.key]);
+                const partialNote = state.pantryNotes?.[it.key] || "";
+                const isEditingNote = editingNoteKey === it.key;
                 const isExtra = Boolean(it.extraId);
                 return (
                   <li
@@ -478,7 +489,7 @@ export function ShoppingListView({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                           <span
                             className={`text-sm font-medium ${
                               isChecked
@@ -493,6 +504,19 @@ export function ShoppingListView({
                               Extra
                             </span>
                           )}
+                          {partialNote && !isPantry && !isEditingNote && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingNoteKey(it.key);
+                                setDraftNote(partialNote);
+                              }}
+                              title="Klik om deels-voorraad aan te passen"
+                              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100/90 border border-amber-300/70 px-2 py-0.2 text-[10px] font-semibold text-amber-900 hover:bg-amber-200/80"
+                            >
+                              📦 {partialNote}
+                            </button>
+                          )}
                         </div>
                         <span className="shrink-0 rounded bg-[#F3EDE2] px-2 py-0.5 font-mono text-xs font-semibold text-[#1B3A2D]">
                           {it.displayAmount}
@@ -505,10 +529,32 @@ export function ShoppingListView({
                             .join(" · ")}
                         </p>
                         <div className="flex items-center gap-1 shrink-0">
+                          {!isPantry && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isEditingNote) {
+                                  setEditingNoteKey(null);
+                                } else {
+                                  setEditingNoteKey(it.key);
+                                  setDraftNote(partialNote);
+                                }
+                              }}
+                              title="Deels al in huis (bijv. al 1 kg suiker)"
+                              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap ${
+                                partialNote
+                                  ? "border-amber-300 bg-amber-50 text-amber-900"
+                                  : "border-[#E5DBC9] bg-white text-[#7A6F63] hover:border-amber-400 hover:text-amber-900"
+                              }`}
+                            >
+                              <Pencil className="h-2.5 w-2.5 shrink-0" />
+                              Deels
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => onTogglePantry(it.key)}
-                            title="Markeer als al in huis / voorraad"
+                            title="Markeer als volledig al in huis / voorraad"
                             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors whitespace-nowrap ${
                               isPantry
                                 ? "border-[#B88A38]/40 bg-[#B88A38]/20 text-[#7E5A14]"
@@ -530,6 +576,45 @@ export function ShoppingListView({
                           )}
                         </div>
                       </div>
+
+                      {isEditingNote && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            onSetPantryNote(it.key, draftNote.trim() || null);
+                            setEditingNoteKey(null);
+                          }}
+                          className="mt-2 flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={draftNote}
+                            onChange={(e) => setDraftNote(e.target.value)}
+                            placeholder="Wat heb je al? (bijv. al 1 kg in huis)"
+                            className="flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+                          />
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#1B3A2D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#142D22]"
+                          >
+                            OK
+                          </button>
+                          {partialNote && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onSetPantryNote(it.key, null);
+                                setEditingNoteKey(null);
+                              }}
+                              title="Wis notitie"
+                              className="rounded-lg p-1 text-[#8C8073] hover:bg-[#EFE8DC] hover:text-[#7C2332]"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </form>
+                      )}
                     </div>
                   </li>
                 );

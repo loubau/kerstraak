@@ -418,6 +418,26 @@ export function KerstraakApp() {
     }));
   }
 
+  function handleUpdatePortionScale(
+    mealId: MealId,
+    slotId: string,
+    portionScale: number
+  ) {
+    updateState((prev) => ({
+      ...prev,
+      meals: prev.meals.map((m) =>
+        m.id !== mealId
+          ? m
+          : {
+              ...m,
+              slots: m.slots.map((s) =>
+                s.id === slotId ? { ...s, portionScale } : s
+              ),
+            }
+      ),
+    }));
+  }
+
   function handleMoveOrSwapSlot(
     fromMealId: MealId,
     fromSlotId: string,
@@ -968,6 +988,11 @@ export function KerstraakApp() {
                               <Pin className="h-2.5 w-2.5" /> Vast
                             </span>
                           )}
+                          {slot.portionScale && slot.portionScale !== 1 && (
+                            <span className="rounded-full bg-[#B88A38]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#7E5A14]">
+                              {slot.portionScale}× portie
+                            </span>
+                          )}
                         </div>
 
                         {recipe ? (
@@ -1220,6 +1245,14 @@ export function KerstraakApp() {
                 },
               }))
             }
+            onSetPantryNote={(key, note) =>
+              updateState((prev) => {
+                const nextNotes = { ...(prev.pantryNotes || {}) };
+                if (!note) delete nextNotes[key];
+                else nextNotes[key] = note;
+                return { ...prev, pantryNotes: nextNotes };
+              })
+            }
             onClearChecks={() =>
               updateState((prev) => ({
                 ...prev,
@@ -1302,6 +1335,14 @@ export function KerstraakApp() {
             editingTarget.slotId,
             wine,
             bottles
+          )
+        }
+        onUpdatePortionScale={(scale) =>
+          editingTarget &&
+          handleUpdatePortionScale(
+            editingTarget.mealId,
+            editingTarget.slotId,
+            scale
           )
         }
         onUpdateSlotMeta={(label, courses) =>

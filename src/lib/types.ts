@@ -78,6 +78,7 @@ export interface CourseSlot {
   assignedChef?: string | null; // Who is in charge of cooking this dish
   selectedWine?: string | null; // Chosen wine pairing for this course (overrides suggestion)
   wineBottles?: number | null; // Optional custom bottle count
+  portionScale?: number; // 1 = full recipe, 0.75 = gang-portie, 0.6 = klein, 0.5 = half
   note?: string;
 }
 
@@ -119,6 +120,8 @@ export interface KerstraakState {
   recipeOverrides?: Record<string, Partial<Recipe>>;
   checkedShoppingItems: Record<string, boolean>;
   pantryItems: Record<string, boolean>;
+  /** Partial stock notes per shopping item key, e.g. "al 1 kg in huis" */
+  pantryNotes?: Record<string, string>;
   extraGroceries?: ExtraGroceryItem[];
   customRecipes: Recipe[];
   updatedAt: string;
