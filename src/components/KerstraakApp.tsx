@@ -24,6 +24,7 @@ import {
   Pin,
   Columns3,
   List,
+  Snowflake,
 } from "lucide-react";
 import {
   CourseSlot,
@@ -50,6 +51,7 @@ import { WineCardView } from "./WineCardView";
 import { AiChefDrawer } from "./AiChefDrawer";
 import { DishThumb } from "./DishThumb";
 import { AddDishModal } from "./AddDishModal";
+import { FestiveBackdrop, FestiveHeaderGarland } from "./FestiveDecor";
 
 type ActiveTab = "vote" | "menu" | "cook" | "shopping" | "wine";
 
@@ -81,6 +83,7 @@ export function KerstraakApp() {
   const [showAddGuest, setShowAddGuest] = useState(false);
   const [showAddSlot, setShowAddSlot] = useState(false);
   const [showAddDishModal, setShowAddDishModal] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
   const [menuViewMode, setMenuViewMode] = useState<"board" | "day">("board");
   const [editingTarget, setEditingTarget] = useState<{
@@ -595,14 +598,23 @@ export function KerstraakApp() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col pb-16 lg:pb-0">
+    <div className="relative min-h-screen flex flex-col pb-16 lg:pb-0">
+      <FestiveBackdrop snowEnabled={snowEnabled} />
+
       {/* Top Header */}
       <header className="sticky top-0 z-40 border-b border-[#E5DBC9] bg-[#FAF7F2]/95 backdrop-blur-md">
+        <FestiveHeaderGarland />
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           {/* Brand */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1B3A2D] text-[#E5C17B] shadow-xs">
+            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1B3A2D] text-[#E5C17B] shadow-xs">
               <UtensilsCrossed className="h-4 w-4" />
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 text-[10px] leading-none text-[#B88A38]"
+              >
+                ✦
+              </span>
             </div>
             <h1 className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-[#1E1C1A] leading-none whitespace-nowrap">
               Kerstraak <span className="text-[#7C2332]">&rsquo;26</span>
@@ -680,6 +692,21 @@ export function KerstraakApp() {
               </span>
             </span>
 
+            {/* Subtle snow toggle */}
+            <button
+              type="button"
+              onClick={() => setSnowEnabled((v) => !v)}
+              title={snowEnabled ? "Sneeuw pauzeren" : "Sneeuw aanzetten"}
+              aria-label={snowEnabled ? "Sneeuw pauzeren" : "Sneeuw aanzetten"}
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors shrink-0 ${
+                snowEnabled
+                  ? "border-[#E5C17B] bg-[#FFFDF7] text-[#B88A38] hover:bg-[#FAF3E0]"
+                  : "border-[#E5DBC9] bg-white text-[#A89E91] hover:text-[#5A5147]"
+              }`}
+            >
+              <Snowflake className="h-3.5 w-3.5" />
+            </button>
+
             <button
               type="button"
               onClick={() => setAiOpen(true)}
@@ -695,7 +722,7 @@ export function KerstraakApp() {
 
       {/* Main Content */}
       <main
-        className={`mx-auto w-full flex-1 px-3 py-4 sm:px-6 sm:py-6 ${
+        className={`relative z-20 mx-auto w-full flex-1 px-3 py-4 sm:px-6 sm:py-6 ${
           activeTab === "menu" && menuViewMode === "board"
             ? "max-w-[1440px]"
             : "max-w-6xl"

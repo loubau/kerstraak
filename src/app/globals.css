@@ -20,3 +20,52 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #b8ab96;
 }
+
+/* Subtle festive animations */
+@keyframes kerst-snowfall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(24px, 105vh, 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes kerst-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.kerst-snowflake {
+  animation-name: kerst-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.kerst-twinkle {
+  animation-name: kerst-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kerst-snowflake,
+  .kerst-twinkle {
+    animation: none !important;
+  }
+}
