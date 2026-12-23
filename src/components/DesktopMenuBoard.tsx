@@ -24,6 +24,7 @@ import {
   Recipe,
 } from "@/lib/types";
 import { COURSE_LABELS } from "@/data/recipes";
+import { matchesRecipeQuery } from "@/lib/search";
 import { DishThumb } from "./DishThumb";
 import { AddDishModal } from "./AddDishModal";
 
@@ -125,11 +126,7 @@ export function DesktopMenuBoard({
         return false;
       }
       if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.chefSource.toLowerCase().includes(q) ||
-        r.styleTags.some((t) => t.toLowerCase().includes(q))
-      );
+      return matchesRecipeQuery(r, q);
     };
 
     const top: { recipe: Recipe; ups: number; isFixed: boolean; placedOn: string[] }[] = [];

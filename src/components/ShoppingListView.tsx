@@ -12,6 +12,7 @@ import {
   Sparkles,
   Pencil,
   X,
+  Search,
 } from "lucide-react";
 import {
   ExtraGroceryItem,
@@ -20,6 +21,7 @@ import {
   StoreCategory,
 } from "@/lib/types";
 import { buildShoppingList, STORE_CATEGORY_ORDER } from "@/lib/shopping";
+import { normalizeSearchText } from "@/lib/search";
 
 interface ShoppingListViewProps {
   state: KerstraakState;
@@ -136,6 +138,7 @@ export function ShoppingListView({
   onRemoveExtraGrocery,
 }: ShoppingListViewProps) {
   const [selectedMealFilter, setSelectedMealFilter] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [hidePantry, setHidePantry] = useState(false);
   const [copied, setCopied] = useState(false);
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
@@ -172,11 +175,24 @@ export function ShoppingListView({
     );
   }, [state, allRecipes, selectedMealFilter]);
 
-  const visibleItems = useMemo(
-    () =>
-      hidePantry ? items.filter((i) => !state.pantryItems[i.key]) : items,
-    [items, hidePantry, state.pantryItems]
-  );
+  const visibleItems = useMemo(() => {
+    const tokens = normalizeSearchText(searchQuery.trim())
+      .split(/\s+/)
+      .filter(Boolean);
+    return items.filter((i) => {
+      if (hidePantry && state.pantryItems[i.key]) return false;
+      if (tokens.length === 0) return true;
+      const haystack = normalizeSearchText(
+        [
+          i.item,
+          i.category,
+          ...i.notes,
+          ...i.usedIn.map((u) => `${u.mealTitle} ${u.recipeName}`),
+        ].join(" ")
+      );
+      return tokens.every((tok) => haystack.includes(tok));
+    });
+  }, [items, hidePantry, state.pantryItems, searchQuery]);
 
   const grouped = useMemo(() => {
     const map = new Map<StoreCategory, typeof visibleItems>();
@@ -305,7 +321,27 @@ export function ShoppingListView({
         </div>
 
         {/* Meal filter & progress */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFE8DC] pt-4">
+        <div className="mt-4 space-y-3 border-t border-[#EFE8DC] pt-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8C8073]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Zoek ingrediënt of gerecht (bijv. spinazie, room, boter, eend)..."
+              className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-8 text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-[#8C8073] hover:bg-[#EFE8DC]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -358,6 +394,7 @@ export function ShoppingListView({
             <span className="font-semibold text-[#1B3A2D]">
               {checkedCount} / {totalCount} afgevinkt
             </span>
+          </div>
           </div>
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { CourseSlot, CourseType, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { rankRecipesForSlot } from "@/lib/scoring";
+import { matchesRecipeQuery } from "@/lib/search";
 import { AddDishModal } from "./AddDishModal";
 
 interface SlotEditModalProps {
@@ -89,12 +90,7 @@ export function SlotEditModal({
         return false;
       }
       if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.chefSource.toLowerCase().includes(q) ||
-        r.styleTags.some((t) => t.toLowerCase().includes(q)) ||
-        r.winePairing.primary.toLowerCase().includes(q)
-      );
+      return matchesRecipeQuery(r, q);
     });
   }, [state, meal, slot, allRecipes, query, sourceFilter]);
 

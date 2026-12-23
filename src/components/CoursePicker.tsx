@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CourseSlot, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { DishRecommendation, rankRecipesForSlot } from "@/lib/scoring";
+import { matchesRecipeQuery } from "@/lib/search";
 
 interface CoursePickerProps {
   state: KerstraakState;
@@ -63,13 +64,7 @@ export function CoursePicker({
         return false;
       }
       if (!q) return true;
-      return (
-        rec.recipe.name.toLowerCase().includes(q) ||
-        rec.recipe.chefSource.toLowerCase().includes(q) ||
-        rec.recipe.styleTags.some((t) => t.toLowerCase().includes(q)) ||
-        rec.recipe.yearsUsed.some((y) => String(y).includes(q)) ||
-        rec.recipe.winePairing.primary.toLowerCase().includes(q)
-      );
+      return matchesRecipeQuery(rec.recipe, q);
     });
   }, [state, meal, slot, allRecipes, query, sourceFilter]);
 

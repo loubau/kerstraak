@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CourseType, KerstraakState, MealId, Recipe, VoteValue } from "@/lib/types";
 import { COURSE_LABELS, PHOTO_SHORTLIST } from "@/data/recipes";
+import { matchesRecipeQuery } from "@/lib/search";
 import {
   getCourseCoverage,
   rankRecipesForVotingPool,
@@ -169,13 +170,7 @@ export function VotingBoardView({
         return false;
       }
       if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.chefSource.toLowerCase().includes(q) ||
-        r.styleTags.some((t) => t.toLowerCase().includes(q)) ||
-        r.winePairing.primary.toLowerCase().includes(q) ||
-        r.yearsUsed.some((y) => String(y).includes(q))
-      );
+      return matchesRecipeQuery(r, q);
     });
   }, [
     orderedItems,

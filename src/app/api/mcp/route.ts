@@ -3,6 +3,7 @@ import { ALL_RECIPES, createDefaultState2026 } from "@/data/recipes";
 import { buildMenuContextMarkdown } from "@/lib/ai-context";
 import { getCourseCoverage, rankRecipesForVotingPool } from "@/lib/scoring";
 import { buildShoppingList } from "@/lib/shopping";
+import { matchesRecipeQuery } from "@/lib/search";
 import { loadPersistedState, savePersistedState } from "@/lib/supabase";
 import { CourseType, MealId, Recipe } from "@/lib/types";
 
@@ -385,14 +386,7 @@ export async function POST(request: Request) {
           !leonieProofOnly ? true : !r.containsFishSeafood && !r.containsOrganMeat
         )
         .filter((r) => (!onlyNew2026 ? true : Boolean(r.isNew2026)))
-        .filter((r) => {
-          if (!query) return true;
-          return (
-            r.name.toLowerCase().includes(query) ||
-            r.chefSource.toLowerCase().includes(query) ||
-            r.styleTags.some((t) => t.toLowerCase().includes(query))
-          );
-        })
+        .filter((r) => matchesRecipeQuery(r, query))
         .map((r) => ({
           id: r.id,
           name: r.name,

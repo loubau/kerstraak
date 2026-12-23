@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { CourseType, Recipe } from "@/lib/types";
 import { COURSE_LABELS, PHOTO_SHORTLIST } from "@/data/recipes";
+import { matchesRecipeQuery } from "@/lib/search";
 
 interface RecipeBookViewProps {
   allRecipes: Recipe[];
@@ -36,12 +37,7 @@ export function RecipeBookView({
       if (leonieSafe && (r.containsFishSeafood || r.containsOrganMeat))
         return false;
       if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.chefSource.toLowerCase().includes(q) ||
-        r.styleTags.some((t) => t.toLowerCase().includes(q)) ||
-        r.yearsUsed.some((y) => String(y).includes(q))
-      );
+      return matchesRecipeQuery(r, q);
     });
   }, [allRecipes, query, courseFilter, onlyNew2026, leonieSafe]);
 
