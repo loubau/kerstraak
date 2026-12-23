@@ -146,7 +146,8 @@ export function ShoppingListView({
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
   const [draftNote, setDraftNote] = useState("");
 
-  // Add extra form state
+  // Add extra form state (#22 collapsed by default so search results appear above the fold!)
+  const [showAddExtra, setShowAddExtra] = useState(false);
   const [extraName, setExtraName] = useState("");
   const [extraAmount, setExtraAmount] = useState("");
   const [extraCategory, setExtraCategory] = useState<StoreCategory>(
@@ -297,6 +298,17 @@ export function ShoppingListView({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setShowAddExtra((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+                showAddExtra
+                  ? "border-[#7C2332] bg-[#7C2332] text-white"
+                  : "border-[#DED4C4] bg-[#FAF7F2] text-[#1B3A2D] hover:border-[#1B3A2D]"
+              }`}
+            >
+              <Plus className="h-4 w-4" /> Extra toevoegen
+            </button>
+            <button
+              type="button"
               onClick={handleCopyList}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3A2D] px-4 py-2 text-sm font-medium text-[#FAF7F2] hover:bg-[#142D22] transition-colors"
             >
@@ -401,84 +413,93 @@ export function ShoppingListView({
         </div>
       </div>
 
-      {/* Add Extra Groceries (not on the menu) */}
-      <div className="rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div>
-            <h3 className="font-serif text-base font-semibold text-[#1E1C1A] flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4 text-[#B88A38]" />
-              Losse extra&rsquo;s toevoegen (niet op het menu)
-            </h3>
-            <p className="text-xs text-[#6B6156]">
-              Ovensnacks voor tijdens het koken, ontbijtbeleg, goede boter, bubbels, etc.
-            </p>
+      {/* #22 Add Extra Groceries (collapsible & auto-hidden while searching so results stay above the fold) */}
+      {showAddExtra && !searchQuery.trim() && (
+        <div className="rounded-2xl border border-[#E5DBC9] bg-[#FAF7F2] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 className="font-serif text-base font-semibold text-[#1E1C1A] flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-[#B88A38]" />
+                Losse extra&rsquo;s toevoegen (niet op het menu)
+              </h3>
+              <p className="text-xs text-[#6B6156]">
+                Ovensnacks voor tijdens het koken, ontbijtbeleg, goede boter, bubbels, etc.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddExtra(false)}
+              className="rounded-full p-1 text-[#7A6F63] hover:bg-[#EFE8DC]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
+
+          <form
+            onSubmit={handleAddExtra}
+            className="grid gap-2 sm:grid-cols-12 items-center"
+          >
+            <input
+              type="text"
+              value={extraName}
+              onChange={(e) => setExtraName(e.target.value)}
+              placeholder="Bijv. Ovensnacks, San Daniele..."
+              className="sm:col-span-4 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={extraAmount}
+              onChange={(e) => setExtraAmount(e.target.value)}
+              placeholder="Aantal (bijv. 2 pakjes)"
+              className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+            />
+            <select
+              value={extraCategory}
+              onChange={(e) => setExtraCategory(e.target.value as StoreCategory)}
+              className="sm:col-span-3 rounded-xl border border-[#DED4C4] bg-white px-2.5 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+            >
+              {STORE_CATEGORY_ORDER.map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_EMOJI[cat]} {cat}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={extraNote}
+              onChange={(e) => setExtraNote(e.target.value)}
+              placeholder="Notitie (bijv. Ontbijt)"
+              className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!extraName.trim()}
+              className="sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B3A2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#142D22] disabled:opacity-40 transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="sm:hidden">Toevoegen</span>
+            </button>
+          </form>
+
+          {remainingPresets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C8073] mr-1">
+                Snel toevoegen:
+              </span>
+              {remainingPresets.map((preset) => (
+                <button
+                  key={preset.item}
+                  type="button"
+                  onClick={() => handleQuickAddPreset(preset)}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-[11px] font-medium text-[#4A423A] hover:border-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+                >
+                  <Plus className="h-3 w-3" /> {preset.item}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-
-        <form
-          onSubmit={handleAddExtra}
-          className="grid gap-2 sm:grid-cols-12 items-center"
-        >
-          <input
-            type="text"
-            value={extraName}
-            onChange={(e) => setExtraName(e.target.value)}
-            placeholder="Product (bijv. Ovensnacks, San Daniele, Clotted cream...)"
-            className="sm:col-span-4 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
-          />
-          <input
-            type="text"
-            value={extraAmount}
-            onChange={(e) => setExtraAmount(e.target.value)}
-            placeholder="Aantal (bijv. 2 pakjes)"
-            className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
-          />
-          <select
-            value={extraCategory}
-            onChange={(e) => setExtraCategory(e.target.value as StoreCategory)}
-            className="sm:col-span-3 rounded-xl border border-[#DED4C4] bg-white px-2.5 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
-          >
-            {STORE_CATEGORY_ORDER.map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORY_EMOJI[cat]} {cat}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={extraNote}
-            onChange={(e) => setExtraNote(e.target.value)}
-            placeholder="Notitie (bijv. Ontbijt)"
-            className="sm:col-span-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] focus:border-[#1B3A2D] focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!extraName.trim()}
-            className="sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-xl bg-[#1B3A2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#142D22] disabled:opacity-40 transition-colors"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span className="sm:hidden">Toevoegen</span>
-          </button>
-        </form>
-
-        {remainingPresets.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8C8073] mr-1">
-              Snel toevoegen:
-            </span>
-            {remainingPresets.map((preset) => (
-              <button
-                key={preset.item}
-                type="button"
-                onClick={() => handleQuickAddPreset(preset)}
-                className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-[11px] font-medium text-[#4A423A] hover:border-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
-              >
-                <Plus className="h-3 w-3" /> {preset.item}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Category columns */}
       <div className="grid gap-5 md:grid-cols-2">
@@ -561,31 +582,31 @@ export function ShoppingListView({
                           {it.displayAmount}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center justify-between gap-2">
-                        <div className="min-w-0 flex-1 flex items-center gap-1 overflow-hidden text-[11px] text-[#8C8073]">
-                          {it.usedIn.map((u, idx) => (
-                            <React.Fragment key={`${u.mealTitle}-${u.recipeName}-${idx}`}>
-                              {idx > 0 && <span className="shrink-0">·</span>}
-                              {!isExtra && onInspectRecipeByName ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onInspectRecipeByName(u.recipeName, u.mealTitle)
-                                  }
-                                  className="truncate text-left hover:text-[#1B3A2D] hover:underline underline-offset-2"
-                                  title={`Open recept: ${u.recipeName}`}
-                                >
-                                  {u.mealTitle}: {u.recipeName}
-                                </button>
-                              ) : (
-                                <span className="truncate">
-                                  {u.mealTitle}: {u.recipeName}
-                                </span>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                      {/* #37 Dish labels on their own clean readable row */}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#8C8073]">
+                        {it.usedIn.map((u, idx) => (
+                          <React.Fragment key={`${u.mealTitle}-${u.recipeName}-${idx}`}>
+                            {idx > 0 && <span className="text-[#C8BCA9]">·</span>}
+                            {!isExtra && onInspectRecipeByName ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onInspectRecipeByName(u.recipeName, u.mealTitle)
+                                }
+                                className="text-left hover:text-[#1B3A2D] hover:underline underline-offset-2"
+                                title={`Open recept: ${u.recipeName}`}
+                              >
+                                {u.mealTitle}: {u.recipeName}
+                              </button>
+                            ) : (
+                              <span>
+                                {u.mealTitle}: {u.recipeName}
+                              </span>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-end gap-1.5">
                           {!isPantry && (
                             <button
                               type="button"
@@ -631,7 +652,6 @@ export function ShoppingListView({
                               <Trash2 className="h-3 w-3" />
                             </button>
                           )}
-                        </div>
                       </div>
 
                       {isEditingNote && (

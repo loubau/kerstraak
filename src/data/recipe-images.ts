@@ -40,7 +40,7 @@ export const RECIPE_IMAGES: Record<string, string> = {
   "arch-varkenswangen-sauce-robert": "https://slowfood.nl/wp-content/uploads/2022/12/Laura-de-Grave_recept.jpg",
   "arch-zwezerik-nfk": "https://i.ytimg.com/vi/lvJrJg4pdrI/hqdefault.jpg",
   "arch-donburi-gehakt": "https://i.ytimg.com/vi/63a4h-anClU/hqdefault.jpg",
-  "arch-spoom-appel-calvados": "https://i.ytimg.com/vi/vlGQb76gZlY/hqdefault.jpg",
+  "arch-spoom-appel-calvados": "https://i.ytimg.com/vi/LXqlRww4Jpg/hqdefault.jpg",
   "arch-spoom-pruim": "https://i.ytimg.com/vi/Y4R4OusfnQE/hqdefault.jpg",
   "arch-ree-wellington": "https://lindenhoff.nl/cdn/shop/articles/Joris_kerst-34-scaled_3fe31a57-f333-4352-8588-7999cda0a712.jpg?v=1760391010",
   "arch-biet-wellington": "https://i.ytimg.com/vi/4sjcW7r2yT4/hqdefault.jpg",
@@ -93,7 +93,7 @@ export const RECIPE_IMAGES: Record<string, string> = {
   "fallow-roast-potatoes": "https://i.ytimg.com/vi/nNO50oMLYHk/hqdefault.jpg",
   "fallow-chelsea-tart": "https://i.ytimg.com/vi/3efgN9jeCXw/hqdefault.jpg",
   "ies-gepocheerde-peer-sabayon-koffiegranite": "https://lindenhoff.nl/cdn/shop/articles/Dessertluuk2-scaled_6159ef75-04c7-41ec-9948-e45608a37fe4.jpg?v=1760391021",
-  "2026-gordon-ramsay-beef-wellington": "https://i.ytimg.com/vi/1-Sg_XgUAwQ/hqdefault.jpg"
+  "2026-gordon-ramsay-beef-wellington": "https://i.ytimg.com/vi/Cyskqnp1j64/hqdefault.jpg"
 };
 
 export const RECIPE_FALLBACK_VIDEO_URLS: Record<string, string> = {
@@ -127,7 +127,7 @@ export const RECIPE_FALLBACK_VIDEO_URLS: Record<string, string> = {
   "arch-paddenstoelenterrine": "https://www.youtube.com/watch?v=vTOEmSn2IFQ",
   "arch-zwezerik-nfk": "https://www.youtube.com/watch?v=lvJrJg4pdrI",
   "arch-donburi-gehakt": "https://www.youtube.com/watch?v=63a4h-anClU",
-  "arch-spoom-appel-calvados": "https://www.youtube.com/watch?v=vlGQb76gZlY",
+  "arch-spoom-appel-calvados": "https://www.youtube.com/watch?v=LXqlRww4Jpg",
   "arch-spoom-pruim": "https://www.youtube.com/watch?v=Y4R4OusfnQE",
   "arch-kalfsschenkel-cider": "https://www.youtube.com/watch?v=IQ0Sy1eXs4Q",
   "arch-vlaams-konijn": "https://www.youtube.com/watch?v=FeihENSLCCU",
@@ -162,5 +162,5 @@ export const RECIPE_FALLBACK_VIDEO_URLS: Record<string, string> = {
   "fallow-miso-celeriac-fondant": "https://www.youtube.com/watch?v=ZeOA3nK5KaQ",
   "fallow-sprouts-sriracha-butter": "https://www.youtube.com/watch?v=Uv0tGvKQsf4",
   "fallow-roast-potatoes": "https://www.youtube.com/watch?v=nNO50oMLYHk",
-  "2026-gordon-ramsay-beef-wellington": "https://www.youtube.com/watch?v=1-Sg_XgUAwQ"
+  "2026-gordon-ramsay-beef-wellington": "https://www.youtube.com/watch?v=Cyskqnp1j64"
 };

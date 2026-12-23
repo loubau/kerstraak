@@ -94,6 +94,7 @@ export function WineCardView({
               (x): x is { slot: (typeof meal.slots)[number]; recipe: Recipe } =>
                 Boolean(
                   x &&
+                    x.recipe.id !== "kerst-restjes-hergebruik" &&
                     (x.slot.selectedWine ||
                       (x.recipe.winePairing.primary &&
                         !x.recipe.winePairing.primary.startsWith("Volgt het")))
@@ -154,11 +155,13 @@ export function WineCardView({
                     >
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wider text-[#8C8073]">
                               {slot.label}
                             </span>
-                            <span className="text-xs text-[#B8AC9D]">·</span>
+                            <span className="hidden sm:inline text-xs text-[#B8AC9D]">
+                              ·
+                            </span>
                             <button
                               type="button"
                               onClick={() =>

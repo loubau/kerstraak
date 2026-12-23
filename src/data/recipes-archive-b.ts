@@ -955,7 +955,7 @@ export const RECIPES_ARCHIVE_B: Recipe[] = [
     winePairing: {
       primary: "Darjeeling thee of Franciacorta Brut",
       alternatives: ["Verse filterkoffie"],
-      notes: "Heerlijk ontspannen ontbijt op 2e Kerstdag met z'n vieren.",
+      notes: "Heerlijk ontspannen kerstbrunch met warme scones, clotted cream en jam.",
       bottlesPer6Guests: 0,
     },
   },

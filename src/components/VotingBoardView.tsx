@@ -466,7 +466,7 @@ export function VotingBoardView({
           return (
             <div
               key={recipe.id}
-              className={`group rounded-2xl border bg-white p-3 transition-all flex flex-col justify-between gap-2 ${
+              className={`group min-w-0 overflow-hidden rounded-2xl border bg-white p-3 transition-all flex flex-col justify-between gap-2 ${
                 isFixed
                   ? "border-[#B88A38] ring-1 ring-[#B88A38]/20 bg-[#FFFDF9]"
                   : "border-[#E5DBC9] hover:border-[#1B3A2D]/40 hover:shadow-xs"
@@ -483,9 +483,9 @@ export function VotingBoardView({
                     onInspectRecipe(recipe);
                   }
                 }}
-                className="cursor-pointer space-y-1.5"
+                className="min-w-0 cursor-pointer space-y-1.5"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex min-w-0 items-start gap-2.5">
                   {recipe.imageUrl && (
                     <div className="shrink-0 overflow-hidden rounded-xl border border-[#E5DBC9]">
                       <DishThumb
@@ -523,7 +523,7 @@ export function VotingBoardView({
                       )}
                     </div>
 
-                    <h3 className="font-serif text-[15px] font-semibold text-[#1E1C1A] group-hover:text-[#1B3A2D] leading-snug line-clamp-2">
+                    <h3 className="font-serif text-[15px] font-semibold text-[#1E1C1A] group-hover:text-[#1B3A2D] leading-snug line-clamp-2 break-words">
                       {recipe.name}
                     </h3>
 
@@ -545,15 +545,15 @@ export function VotingBoardView({
                 </div>
 
                 {/* Compact overlap/need/wine pills */}
-                <div className="flex flex-wrap items-center gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   {item.fillsNeededCourse && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FBF6EC] border border-[#E3CFA8] px-1.5 py-0.2 text-[10px] font-medium text-[#7E5A14]">
-                      <Sparkles className="h-2.5 w-2.5" /> {item.fillsNeededCourse}
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FBF6EC] border border-[#E3CFA8] px-1.5 py-0.2 text-[10px] font-medium text-[#7E5A14] max-w-full truncate">
+                      <Sparkles className="h-2.5 w-2.5 shrink-0" /> {item.fillsNeededCourse}
                     </span>
                   )}
                   {item.sharedWineLabel && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7C2332]/10 px-1.5 py-0.2 text-[10px] font-medium text-[#7C2332]">
-                      <Wine className="h-2.5 w-2.5" /> {item.sharedWineLabel}
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7C2332]/10 px-1.5 py-0.2 text-[10px] font-medium text-[#7C2332] max-w-full truncate">
+                      <Wine className="h-2.5 w-2.5 shrink-0" /> {item.sharedWineLabel}
                     </span>
                   )}
                   {item.sharedIngredients.length > 0 && (
@@ -563,31 +563,6 @@ export function VotingBoardView({
                   )}
                 </div>
               </div>
-
-              {/* Tentative Day Picker (only when fixed or upvoted) */}
-              {(isFixed || upvoters.length > 0 || recipe.isUserSuggestion) && (
-                <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                  {state.meals.map((m) => {
-                    const active = state.tentativeDays?.[recipe.id] === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() =>
-                          onSetTentativeDay(recipe.id, active ? null : m.id)
-                        }
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                          active
-                            ? "bg-[#1B3A2D] text-white"
-                            : "bg-[#F5F1E8] text-[#6B6156] hover:bg-[#EAE1D2]"
-                        }`}
-                      >
-                        {m.shortTitle || m.title}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
 
               {/* Compact Bottom Vote + Pin + Open Recipe Row */}
               <div className="flex items-center justify-between gap-1.5 border-t border-[#F3EDE2] pt-2">

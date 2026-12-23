@@ -90,7 +90,8 @@ export function KerstraakApp() {
   const [showAddDishModal, setShowAddDishModal] = useState(false);
   const [snowEnabled, setSnowEnabled] = useState(true);
   const [aiOpen, setAiOpen] = useState(false);
-  const [menuViewMode, setMenuViewMode] = useState<"board" | "day">("board");
+  const [menuViewMode, setMenuViewMode] = useState<"board" | "day">("day");
+  const [isHydrated, setIsHydrated] = useState(false);
   const [editingTarget, setEditingTarget] = useState<{
     mealId: MealId;
     slotId: string;
@@ -185,12 +186,21 @@ export function KerstraakApp() {
         if (data?.storageMode) setStorageMode(data.storageMode);
         setGeminiEnabled(Boolean(data?.geminiEnabled));
         hydratedRef.current = true;
+        setIsHydrated(true);
       })
       .catch((err) => {
         console.error("Could not load state:", err);
         hydratedRef.current = true;
+        setIsHydrated(true);
       });
-    return () => {
+    function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return () => {
       active = false;
     };
   }, []);
@@ -630,6 +640,13 @@ export function KerstraakApp() {
     { id: "wine", label: "Wijnkaart", mobileLabel: "Wijn", icon: Wine },
   ];
 
+  function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
   return (
     <div className="relative min-h-screen flex flex-col pb-16 lg:pb-0">
       <FestiveBackdrop snowEnabled={snowEnabled} />
@@ -659,11 +676,18 @@ export function KerstraakApp() {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
-              return (
+              function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => switchTab(item.id)}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                     active
                       ? "bg-[#1B3A2D] text-[#FAF7F2] shadow-xs"
@@ -903,7 +927,14 @@ export function KerstraakApp() {
               {state.meals.map((meal) => {
                 const isSelected = meal.id === activeMeal.id;
                 const filledSlots = meal.slots.filter((s) => s.recipeId).length;
-                return (
+                function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return (
                   <button
                     key={meal.id}
                     type="button"
@@ -922,7 +953,8 @@ export function KerstraakApp() {
                           : "bg-[#F3EDE2] text-[#5A5147]"
                       }`}
                     >
-                      {meal.guests.length}p · {filledSlots}/{meal.slots.length}
+                      {meal.guests.length}p ·{" "}
+                      {isHydrated ? `${filledSlots}/${meal.slots.length}` : "…"}
                     </span>
                   </button>
                 );
@@ -958,7 +990,14 @@ export function KerstraakApp() {
                 <div className="mt-3 flex flex-wrap items-center gap-1.5">
                   {state.allGuests.map((guest) => {
                     const attending = activeMeal.guests.includes(guest);
-                    return (
+                    function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return (
                       <button
                         key={guest}
                         type="button"
@@ -1047,7 +1086,14 @@ export function KerstraakApp() {
                     recipe &&
                     (recipe.containsFishSeafood || recipe.containsOrganMeat);
 
-                  return (
+                  function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return (
                     <div
                       key={slot.id}
                       className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 hover:bg-[#FAF7F2]/50 transition-colors"
@@ -1434,7 +1480,14 @@ export function KerstraakApp() {
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
-          return (
+          function switchTab(next: ActiveTab) {
+    setActiveTab(next);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  return (
             <button
               key={item.id}
               type="button"
@@ -1544,7 +1597,7 @@ export function KerstraakApp() {
                   });
                 }
                 setInspectedRecipe(null);
-                setActiveTab("cook");
+                switchTab("cook");
               }
             : undefined
         }
