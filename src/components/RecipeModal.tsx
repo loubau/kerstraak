@@ -11,6 +11,7 @@ import {
   Leaf,
   Users,
   ChefHat,
+  Flame,
 } from "lucide-react";
 import { Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
@@ -23,6 +24,7 @@ interface RecipeModalProps {
   guestCount: number;
   mealTitle?: string;
   onAttachBookPhoto?: (recipeId: string, photoDataUrl: string) => void;
+  onStartCooking?: () => void;
   onClose: () => void;
 }
 
@@ -31,6 +33,7 @@ export function RecipeModal({
   guestCount,
   mealTitle,
   onAttachBookPhoto,
+  onStartCooking,
   onClose,
 }: RecipeModalProps) {
   const [uploading, setUploading] = React.useState(false);
@@ -56,15 +59,16 @@ export function RecipeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-end bg-black/40 backdrop-blur-[2px] transition-opacity"
+      className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/40 backdrop-blur-[2px] transition-opacity"
       onClick={onClose}
     >
       <div
-        className="relative h-full w-full max-w-2xl overflow-y-auto bg-[#FAF7F2] shadow-2xl border-l border-[#E5DBC9]"
+        className="relative h-[92vh] sm:h-full w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-[#FAF7F2] shadow-2xl border-t sm:border-t-0 sm:border-l border-[#E5DBC9]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#CFC4B2] sm:hidden" />
         {/* Top sticky header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E5DBC9] bg-[#FAF7F2]/95 px-6 py-5 backdrop-blur-md">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#E5DBC9] bg-[#FAF7F2]/95 px-5 py-4 sm:px-6 sm:py-5 backdrop-blur-md">
           <div>
             <div className="flex flex-wrap items-center gap-1.5 mb-2">
               {recipe.isNew2026 && (
@@ -296,9 +300,9 @@ export function RecipeModal({
             </ol>
           </div>
 
-          {/* External Source Link */}
-          {recipe.sourceUrl && (
-            <div className="pt-1">
+          {/* External Source Link & #17 Start in Kookmodus */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EFE8DC]">
+            {recipe.sourceUrl ? (
               <a
                 href={recipe.sourceUrl}
                 target="_blank"
@@ -308,8 +312,20 @@ export function RecipeModal({
                 <ExternalLink className="h-4 w-4" />
                 Bekijk originele bron
               </a>
-            </div>
-          )}
+            ) : (
+              <span />
+            )}
+            {onStartCooking && (
+              <button
+                type="button"
+                onClick={onStartCooking}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B3A2D] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#FAF7F2] shadow-xs hover:bg-[#142D22] transition-colors"
+              >
+                <Flame className="h-4 w-4 text-[#E5C17B]" />
+                Start in Kookmodus →
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -33,6 +33,7 @@ interface ShoppingListViewProps {
   onClearChecks: () => void;
   onAddExtraGrocery: (item: ExtraGroceryItem) => void;
   onRemoveExtraGrocery: (id: string) => void;
+  onInspectRecipeByName?: (recipeName: string, mealTitle: string) => void;
 }
 
 const CATEGORY_EMOJI: Record<StoreCategory, string> = {
@@ -136,6 +137,7 @@ export function ShoppingListView({
   onClearChecks,
   onAddExtraGrocery,
   onRemoveExtraGrocery,
+  onInspectRecipeByName,
 }: ShoppingListViewProps) {
   const [selectedMealFilter, setSelectedMealFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -560,11 +562,29 @@ export function ShoppingListView({
                         </span>
                       </div>
                       <div className="mt-1 flex items-center justify-between gap-2">
-                        <p className="min-w-0 flex-1 text-[11px] text-[#8C8073] truncate">
-                          {it.usedIn
-                            .map((u) => `${u.mealTitle}: ${u.recipeName}`)
-                            .join(" · ")}
-                        </p>
+                        <div className="min-w-0 flex-1 flex items-center gap-1 overflow-hidden text-[11px] text-[#8C8073]">
+                          {it.usedIn.map((u, idx) => (
+                            <React.Fragment key={`${u.mealTitle}-${u.recipeName}-${idx}`}>
+                              {idx > 0 && <span className="shrink-0">·</span>}
+                              {!isExtra && onInspectRecipeByName ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onInspectRecipeByName(u.recipeName, u.mealTitle)
+                                  }
+                                  className="truncate text-left hover:text-[#1B3A2D] hover:underline underline-offset-2"
+                                  title={`Open recept: ${u.recipeName}`}
+                                >
+                                  {u.mealTitle}: {u.recipeName}
+                                </button>
+                              ) : (
+                                <span className="truncate">
+                                  {u.mealTitle}: {u.recipeName}
+                                </span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {!isPantry && (
                             <button

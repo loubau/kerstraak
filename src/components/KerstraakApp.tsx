@@ -69,8 +69,13 @@ export function KerstraakApp() {
   const [state, setState] = useState<KerstraakState>(() =>
     createDefaultState2026()
   );
-  const [activeTab, setActiveTab] = useState<ActiveTab>("vote");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("menu");
   const [activeMealId, setActiveMealId] = useState<MealId>("kerstavond");
+  const [cookTarget, setCookTarget] = useState<{
+    mealId: MealId;
+    slotId?: string | null;
+  }>({ mealId: "kerstavond", slotId: null });
+  const [showMobileProfileMenu, setShowMobileProfileMenu] = useState(false);
   const [currentUser, setCurrentUser] = useState<string>("Lou");
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const [customUserName, setCustomUserName] = useState("");
@@ -94,10 +99,38 @@ export function KerstraakApp() {
     recipe: Recipe;
     guestCount: number;
     mealTitle?: string;
+    mealId?: MealId;
+    slotId?: string;
   } | null>(null);
 
   const hydratedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // #8 Smart date-based initial tab & meal on mount
+  useEffect(() => {
+    const now = new Date();
+    const month = now.getMonth() + 1; // 12 = Dec
+    const day = now.getDate();
+    const hour = now.getHours();
+    if (month === 12 && day === 24) {
+      setActiveTab("cook");
+      setActiveMealId("kerstavond");
+      setCookTarget({ mealId: "kerstavond", slotId: null });
+    } else if (month === 12 && day === 25) {
+      const m: MealId = hour < 14 ? "kerstdag1_brunch" : "kerstdag1_diner";
+      setActiveTab("cook");
+      setActiveMealId(m);
+      setCookTarget({ mealId: m, slotId: null });
+    } else if (month === 12 && day === 26) {
+      const m: MealId = hour < 13 ? "kerstdag2_ontbijt" : "kerstdag2_diner";
+      setActiveTab("cook");
+      setActiveMealId(m);
+      setCookTarget({ mealId: m, slotId: null });
+    } else if (month === 12 && day === 23) {
+      setActiveTab("menu");
+      setActiveMealId("kerstavond");
+    }
+  }, []);
 
   // Restore chosen identity from localStorage; prompt on first visit!
   useEffect(() => {
@@ -644,10 +677,10 @@ export function KerstraakApp() {
             })}
           </nav>
 
-          {/* Right actions: Identity + Sync + AI/MCP */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Identity picker */}
-            <label className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B3A2D]">
+          {/* Right actions: Desktop full controls, Mobile compact profile pill (#9) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+            {/* Desktop Identity picker */}
+            <label className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white px-2.5 py-1 text-xs font-semibold text-[#1B3A2D]">
               <ChefHat className="h-3.5 w-3.5 text-[#7C2332] shrink-0" />
               <select
                 aria-label="Wie ben jij?"
@@ -663,7 +696,62 @@ export function KerstraakApp() {
               </select>
             </label>
 
-            {/* Compact Sync indicator */}
+            {/* Mobile compact profile avatar pill (#9) */}
+            <button
+              type="button"
+              onClick={() => setShowMobileProfileMenu((v) => !v)}
+              aria-label={`Profiel (${currentUser})`}
+              className="sm:hidden inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-white pl-1 pr-2 py-0.5 text-xs font-semibold text-[#1E1C1A]"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1B3A2D] text-[11px] font-bold text-[#FAF7F2]">
+                {currentUser.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="max-w-[54px] truncate">{currentUser}</span>
+            </button>
+
+            {showMobileProfileMenu && (
+              <div className="sm:hidden absolute right-0 top-10 z-50 w-52 rounded-2xl border border-[#E5DBC9] bg-white p-3 shadow-xl space-y-2.5 text-xs">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#8C8073]">
+                    Wie ben jij?
+                  </label>
+                  <select
+                    value={currentUser}
+                    onChange={(e) => {
+                      handleChangeUser(e.target.value);
+                      setShowMobileProfileMenu(false);
+                    }}
+                    className="w-full rounded-lg border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-semibold text-[#1E1C1A]"
+                  >
+                    {state.allGuests.map((g) => (
+                      <option key={g} value={g}>
+                        {g}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSnowEnabled((v) => !v)}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFE8DC] px-2.5 py-1.5 text-[#4A423A]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Snowflake className="h-3.5 w-3.5 text-[#B88A38]" /> Sneeuw
+                  </span>
+                  <span className="font-semibold text-[#1B3A2D]">
+                    {snowEnabled ? "Aan" : "Uit"}
+                  </span>
+                </button>
+                <div className="flex items-center justify-between px-1 text-[11px] text-[#7A6F63]">
+                  <span>Opslag</span>
+                  <span className="font-semibold text-emerald-700">
+                    {storageMode === "supabase" ? "☁️ Live" : "💾 Lokaal"}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Sync indicator (desktop) */}
             <span
               title={
                 storageMode === "supabase"
@@ -692,13 +780,13 @@ export function KerstraakApp() {
               </span>
             </span>
 
-            {/* Subtle snow toggle */}
+            {/* Subtle snow toggle (desktop) */}
             <button
               type="button"
               onClick={() => setSnowEnabled((v) => !v)}
               title={snowEnabled ? "Sneeuw pauzeren" : "Sneeuw aanzetten"}
               aria-label={snowEnabled ? "Sneeuw pauzeren" : "Sneeuw aanzetten"}
-              className={`inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors shrink-0 ${
+              className={`hidden sm:inline-flex h-7 w-7 items-center justify-center rounded-full border transition-colors shrink-0 ${
                 snowEnabled
                   ? "border-[#E5C17B] bg-[#FFFDF7] text-[#B88A38] hover:bg-[#FAF3E0]"
                   : "border-[#E5DBC9] bg-white text-[#A89E91] hover:text-[#5A5147]"
@@ -1245,6 +1333,8 @@ export function KerstraakApp() {
             state={state}
             allRecipes={allRecipes}
             currentUser={currentUser}
+            initialMealId={cookTarget.mealId}
+            initialSlotId={cookTarget.slotId}
           />
         )}
 
@@ -1300,6 +1390,29 @@ export function KerstraakApp() {
                 ),
               }))
             }
+            onInspectRecipeByName={(recipeName, mealTitle) => {
+              const found = allRecipes.find((r) => r.name === recipeName);
+              if (!found) return;
+              const matchedMeal = state.meals.find(
+                (m) => m.title === mealTitle
+              );
+              const matchedSlot = matchedMeal?.slots.find(
+                (s) => s.recipeId === found.id
+              );
+              setInspectedRecipe({
+                recipe: found,
+                guestCount: matchedMeal
+                  ? Math.round(
+                      matchedMeal.guests.length *
+                        (matchedSlot?.portionScale ?? 1) *
+                        10
+                    ) / 10
+                  : found.servings,
+                mealTitle: matchedMeal?.title || mealTitle,
+                mealId: matchedMeal?.id,
+                slotId: matchedSlot?.id,
+              });
+            }}
           />
         )}
 
@@ -1406,6 +1519,35 @@ export function KerstraakApp() {
         guestCount={inspectedRecipe?.guestCount ?? 6}
         mealTitle={inspectedRecipe?.mealTitle}
         onAttachBookPhoto={handleAttachBookPhoto}
+        onStartCooking={
+          inspectedRecipe
+            ? () => {
+                // Find the meal & slot containing this recipe (if not already passed)
+                let targetMealId = inspectedRecipe.mealId;
+                let targetSlotId = inspectedRecipe.slotId;
+                if (!targetMealId || !targetSlotId) {
+                  for (const m of state.meals) {
+                    const match = m.slots.find(
+                      (s) => s.recipeId === inspectedRecipe.recipe.id
+                    );
+                    if (match) {
+                      targetMealId = m.id;
+                      targetSlotId = match.id;
+                      break;
+                    }
+                  }
+                }
+                if (targetMealId) {
+                  setCookTarget({
+                    mealId: targetMealId,
+                    slotId: targetSlotId || null,
+                  });
+                }
+                setInspectedRecipe(null);
+                setActiveTab("cook");
+              }
+            : undefined
+        }
         onClose={() => setInspectedRecipe(null)}
       />
 

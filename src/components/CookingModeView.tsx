@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChefHat,
   Check,
@@ -10,6 +10,10 @@ import {
   Wine,
   Sparkles,
   Flame,
+  Sun,
+  Timer,
+  X,
+  ListChecks,
 } from "lucide-react";
 import { KerstraakState, MealId, Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
@@ -19,18 +23,183 @@ interface CookingModeViewProps {
   state: KerstraakState;
   allRecipes: Recipe[];
   currentUser: string;
+  initialMealId?: MealId;
+  initialSlotId?: string | null;
+}
+
+interface ActiveTimer {
+  id: string;
+  label: string;
+  totalSeconds: number;
+  remainingSeconds: number;
+  finished: boolean;
+}
+
+interface ParsedDuration {
+  label: string;
+  seconds: number;
+}
+
+/** Extract clickable cooking durations from Dutch recipe step text */
+function extractDurations(stepText: string): ParsedDuration[] {
+  const results: ParsedDuration[] = [];
+  const seen = new Set<number>();
+  const regex =
+    /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(min(?:uten|uut)?|sec(?:onden|onde)?|uur|u\b)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(stepText)) !== null) {
+    const first = Number.parseFloat(match[1].replace(",", "."));
+    const second = match[2] ? Number.parseFloat(match[2].replace(",", ".")) : null;
+    const rawUnit = match[3].toLowerCase();
+    const val = second ?? first;
+    if (Number.isNaN(val) || val <= 0) continue;
+
+    let seconds = 0;
+    let displayUnit = "min";
+    if (rawUnit.startsWith("sec")) {
+      seconds = Math.round(val);
+      displayUnit = "sec";
+    } else if (rawUnit.startsWith("uur") || rawUnit === "u") {
+      // Skip 12-hour/overnight brine/chill durations for live stove timers
+      if (val > 5) continue;
+      seconds = Math.round(val * 3600);
+      displayUnit = "uur";
+    } else {
+      seconds = Math.round(val * 60);
+      displayUnit = "min";
+    }
+
+    if (seconds < 15 || seen.has(seconds)) continue;
+    seen.add(seconds);
+    const numLabel = Number.isInteger(val) ? String(val) : String(val).replace(".", ",");
+    results.push({ label: `${numLabel} ${displayUnit}`, seconds });
+  }
+  return results.slice(0, 3);
+}
+
+function formatCountdown(secs: number): string {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export function CookingModeView({
   state,
   allRecipes,
   currentUser,
+  initialMealId,
+  initialSlotId,
 }: CookingModeViewProps) {
-  const [mealId, setMealId] = useState<MealId>("kerstavond");
-  const [chefFilter, setChefFilter] = useState<string>("mine"); // "mine" | "all" | specific chef name
-  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"cook" | "prep">("cook");
+  const [mealId, setMealId] = useState<MealId>(initialMealId || "kerstavond");
+  const [chefFilter, setChefFilter] = useState<string>(
+    initialSlotId ? "all" : "mine"
+  );
+  const [selectedSlotId, setSelectedSlotId] = useState<string | null>(
+    initialSlotId || null
+  );
+  const [mobileSection, setMobileSection] = useState<"ing" | "steps" | "info">(
+    "steps"
+  );
   const [checkedIngs, setCheckedIngs] = useState<Record<string, boolean>>({});
   const [doneSteps, setDoneSteps] = useState<Record<string, boolean>>({});
+  const [donePrep, setDonePrep] = useState<Record<string, boolean>>({});
+
+  // #1 Wake Lock state
+  const [wakeLockOn, setWakeLockOn] = useState(false);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+
+  // #2 Active countdown timers
+  const [timers, setTimers] = useState<ActiveTimer[]>([]);
+
+  // Sync if parent jumps directly to a specific meal/slot (#17)
+  useEffect(() => {
+    if (initialMealId) setMealId(initialMealId);
+    if (initialSlotId) {
+      setViewMode("cook");
+      setChefFilter("all");
+      setSelectedSlotId(initialSlotId);
+    }
+  }, [initialMealId, initialSlotId]);
+
+  // #1 Wake Lock lifecycle
+  useEffect(() => {
+    let cancelled = false;
+    async function acquire() {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: {
+            request: (type: "screen") => Promise<{ release: () => Promise<void> }>;
+          };
+        };
+        if (wakeLockOn && nav.wakeLock) {
+          const sentinel = await nav.wakeLock.request("screen");
+          if (cancelled) {
+            await sentinel.release();
+          } else {
+            wakeLockRef.current = sentinel;
+          }
+        }
+      } catch {
+        // Ignore if unsupported or battery-saver blocks Wake Lock
+      }
+    }
+    if (wakeLockOn) {
+      acquire();
+    } else if (wakeLockRef.current) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
+    }
+    const onVis = () => {
+      if (document.visibilityState === "visible" && wakeLockOn) acquire();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVis);
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+  }, [wakeLockOn]);
+
+  // #2 Timer tick
+  useEffect(() => {
+    if (timers.length === 0) return;
+    const interval = setInterval(() => {
+      setTimers((prev) =>
+        prev.map((t) => {
+          if (t.finished) return t;
+          const next = Math.max(0, t.remainingSeconds - 1);
+          return {
+            ...t,
+            remainingSeconds: next,
+            finished: next === 0,
+          };
+        })
+      );
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [timers.length]);
+
+  function startTimer(dishShort: string, dur: ParsedDuration) {
+    const id = `tm-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    setTimers((prev) => [
+      ...prev,
+      {
+        id,
+        label: `${dishShort} (${dur.label})`,
+        totalSeconds: dur.seconds,
+        remainingSeconds: dur.seconds,
+        finished: false,
+      },
+    ]);
+  }
 
   const recipeMap = useMemo(
     () => new Map(allRecipes.map((r) => [r.id, r])),
@@ -68,7 +237,6 @@ export function CookingModeView({
         c.slot.assignedChef?.toLowerCase() === targetChef.toLowerCase() ||
         c.slot.assignedChef?.toLowerCase() === "samen"
     );
-    // If "mine" has no assigned dishes yet for this meal, gracefully show all so the user sees recipes immediately
     return matches.length > 0 ? matches : cookableSlots;
   }, [cookableSlots, chefFilter, currentUser]);
 
@@ -83,98 +251,296 @@ export function CookingModeView({
       c.slot.assignedChef?.toLowerCase() === "samen"
   );
 
+  // #5 Prep-schema items across all meals
+  const prepByMeal = useMemo(() => {
+    return state.meals
+      .map((meal) => {
+        const entries = meal.slots
+          .map((slot) => {
+            const recipe = slot.recipeId ? recipeMap.get(slot.recipeId) : null;
+            if (!recipe || !recipe.prepAhead) return null;
+            return { slot, recipe };
+          })
+          .filter(
+            (x): x is { slot: (typeof meal.slots)[number]; recipe: Recipe } =>
+              Boolean(x)
+          );
+        return { meal, entries };
+      })
+      .filter((g) => g.entries.length > 0);
+  }, [state.meals, recipeMap]);
+
+  const activePortionScale = activeEntry?.slot.portionScale ?? 1;
+  const activeScaledGuests = activeMeal.guests.length * activePortionScale;
+  const activeChosenWine = activeEntry?.slot.selectedWine?.trim() || null;
+
   return (
     <div className="space-y-4">
-      {/* Compact Day & Chef Selector */}
-      <div className="rounded-2xl border border-[#E5DBC9] bg-white p-4 shadow-xs space-y-3">
-        {/* Horizontal scrollable meal pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {state.meals.map((m) => {
-            const active = m.id === activeMeal.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  setMealId(m.id);
-                  setSelectedSlotId(null);
-                }}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? "bg-[#1B3A2D] text-[#FAF7F2]"
-                    : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+      {/* #2 Sticky Active Timers Bar */}
+      {timers.length > 0 && (
+        <div className="sticky top-[56px] z-30 flex flex-wrap items-center gap-2 rounded-2xl border border-[#7C2332]/30 bg-[#7C2332] px-3.5 py-2.5 text-white shadow-md">
+          <Timer className="h-4 w-4 text-[#E5C17B] shrink-0" />
+          <div className="flex flex-wrap items-center gap-2 flex-1">
+            {timers.map((t) => (
+              <div
+                key={t.id}
+                className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${
+                  t.finished
+                    ? "bg-[#E5C17B] text-[#1E1C1A] animate-pulse"
+                    : "bg-white/15 text-white"
                 }`}
               >
-                {m.shortTitle || m.title} · {m.guests.length}p
-              </button>
-            );
-          })}
+                <span className="truncate max-w-[160px]">{t.label}</span>
+                <span className="font-mono font-bold tabular-nums">
+                  {t.finished ? "KLAAR!" : formatCountdown(t.remainingSeconds)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTimers((prev) => prev.filter((x) => x.id !== t.id))
+                  }
+                  aria-label="Timer sluiten"
+                  className="rounded-full p-0.5 hover:bg-black/20"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Top Controls: Mode Switch (#5) + Wake Lock (#1) */}
+      <div className="rounded-2xl border border-[#E5DBC9] bg-white p-3.5 sm:p-4 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 rounded-full border border-[#E5DBC9] bg-[#FAF7F2] p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("cook")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                viewMode === "cook"
+                  ? "bg-[#1B3A2D] text-white"
+                  : "text-[#5A5147] hover:bg-[#EFE8DC]"
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" /> Koken per maaltijd
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("prep")}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                viewMode === "prep"
+                  ? "bg-[#1B3A2D] text-white"
+                  : "text-[#5A5147] hover:bg-[#EFE8DC]"
+              }`}
+            >
+              <ListChecks className="h-3.5 w-3.5" /> Prep-schema (Vooruit)
+            </button>
+          </div>
+
+          {/* #1 Wake Lock toggle */}
+          <button
+            type="button"
+            onClick={() => setWakeLockOn((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              wakeLockOn
+                ? "border-[#1B3A2D] bg-[#1B3A2D] text-[#FAF7F2]"
+                : "border-[#DED4C4] bg-[#FAF7F2] text-[#5A5147] hover:border-[#1B3A2D]"
+            }`}
+          >
+            <Sun className="h-3.5 w-3.5" />
+            {wakeLockOn ? "Scherm blijft aan" : "Scherm aan houden"}
+          </button>
         </div>
 
-        {/* Chef switcher: Mine | All | Specific others */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-[#F3EDE2] pt-2.5 text-xs">
-          <span className="inline-flex items-center gap-1 font-semibold text-[#7A6F63] mr-1">
-            <ChefHat className="h-3.5 w-3.5" /> Recepten van:
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setChefFilter("mine");
-              setSelectedSlotId(null);
-            }}
-            className={`rounded-full px-3 py-1 font-semibold transition-colors ${
-              chefFilter === "mine"
-                ? "bg-[#7C2332] text-white"
-                : "bg-[#F5F1E8] text-[#5A5147] hover:bg-[#EAE1D2]"
-            }`}
-          >
-            Mij ({currentUser})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setChefFilter("all");
-              setSelectedSlotId(null);
-            }}
-            className={`rounded-full px-3 py-1 font-medium transition-colors ${
-              chefFilter === "all"
-                ? "bg-[#7C2332] text-white"
-                : "bg-[#F5F1E8] text-[#5A5147] hover:bg-[#EAE1D2]"
-            }`}
-          >
-            Iedereen ({cookableSlots.length})
-          </button>
-          {chefsInMeal
-            .filter((c) => c !== currentUser && c !== "Samen")
-            .map((chef) => (
+        {viewMode === "cook" && (
+          <>
+            {/* Horizontal scrollable meal pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {state.meals.map((m) => {
+                const active = m.id === activeMeal.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setMealId(m.id);
+                      setSelectedSlotId(null);
+                    }}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "bg-[#1B3A2D] text-[#FAF7F2]"
+                        : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
+                    }`}
+                  >
+                    {m.shortTitle || m.title} · {m.guests.length}p
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Chef switcher */}
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-[#F3EDE2] pt-2.5 text-xs">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#7A6F63] mr-1">
+                <ChefHat className="h-3.5 w-3.5" /> Recepten van:
+              </span>
               <button
-                key={chef}
                 type="button"
                 onClick={() => {
-                  setChefFilter(chef);
+                  setChefFilter("mine");
                   setSelectedSlotId(null);
                 }}
-                className={`rounded-full px-3 py-1 font-medium transition-colors ${
-                  chefFilter === chef
+                className={`rounded-full px-3 py-1 font-semibold transition-colors ${
+                  chefFilter === "mine"
                     ? "bg-[#7C2332] text-white"
                     : "bg-[#F5F1E8] text-[#5A5147] hover:bg-[#EAE1D2]"
                 }`}
               >
-                {chef}
+                Mij ({currentUser})
               </button>
-            ))}
-        </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setChefFilter("all");
+                  setSelectedSlotId(null);
+                }}
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                  chefFilter === "all"
+                    ? "bg-[#7C2332] text-white"
+                    : "bg-[#F5F1E8] text-[#5A5147] hover:bg-[#EAE1D2]"
+                }`}
+              >
+                Iedereen ({cookableSlots.length})
+              </button>
+              {chefsInMeal
+                .filter((c) => c !== currentUser && c !== "Samen")
+                .map((chef) => (
+                  <button
+                    key={chef}
+                    type="button"
+                    onClick={() => {
+                      setChefFilter(chef);
+                      setSelectedSlotId(null);
+                    }}
+                    className={`rounded-full px-3 py-1 font-medium transition-colors ${
+                      chefFilter === chef
+                        ? "bg-[#7C2332] text-white"
+                        : "bg-[#F5F1E8] text-[#5A5147] hover:bg-[#EAE1D2]"
+                    }`}
+                  >
+                    {chef}
+                  </button>
+                ))}
+            </div>
 
-        {chefFilter === "mine" && !hasMineInMeal && cookableSlots.length > 0 && (
-          <p className="text-[11px] text-[#8C8073]">
-            Er staan bij {activeMeal.title} nog geen gerechten op naam van {currentUser} — je ziet hieronder alle gekozen gerechten (wijs jezelf toe via Menu → Bewerken).
-          </p>
+            {chefFilter === "mine" &&
+              !hasMineInMeal &&
+              cookableSlots.length > 0 && (
+                <p className="text-[11px] text-[#8C8073]">
+                  Er staan bij {activeMeal.title} nog geen gerechten op naam van{" "}
+                  {currentUser} — je ziet hieronder alle gekozen gerechten.
+                </p>
+              )}
+          </>
         )}
       </div>
 
-      {/* Quick-Switch Dish Tabs */}
-      {visibleSlots.length > 0 ? (
+      {/* === #5 PREP-SCHEMA VIEW === */}
+      {viewMode === "prep" ? (
+        <div className="space-y-4">
+          {prepByMeal.map(({ meal, entries }) => (
+            <div
+              key={meal.id}
+              className="rounded-2xl border border-[#E5DBC9] bg-white overflow-hidden shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#EFE8DC] bg-[#FAF7F2] px-4 py-3">
+                <div>
+                  <h3 className="font-serif text-lg font-semibold text-[#1E1C1A]">
+                    {meal.title}
+                  </h3>
+                  <p className="text-xs text-[#7A6F63]">
+                    {meal.dateLabel} · {meal.guests.length} gasten
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#1B3A2D]/10 px-2.5 py-0.5 text-xs font-semibold text-[#1B3A2D]">
+                  {entries.length} voorbereidingen
+                </span>
+              </div>
+              <ul className="divide-y divide-[#F3EDE2]">
+                {entries.map(({ slot, recipe }) => {
+                  const key = `prep-${meal.id}-${slot.id}`;
+                  const done = Boolean(donePrep[key]);
+                  return (
+                    <li key={key} className="p-4">
+                      <div className="flex items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDonePrep((prev) => ({
+                              ...prev,
+                              [key]: !prev[key],
+                            }))
+                          }
+                          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                            done
+                              ? "border-[#1B3A2D] bg-[#1B3A2D] text-white"
+                              : "border-[#CFC4B2] bg-white hover:border-[#1B3A2D]"
+                          }`}
+                        >
+                          {done && <Check className="h-3.5 w-3.5" />}
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7C2332]">
+                              {slot.label}
+                            </span>
+                            {slot.assignedChef && (
+                              <span className="rounded-full bg-[#1B3A2D]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1B3A2D]">
+                                {slot.assignedChef}
+                              </span>
+                            )}
+                            {slot.portionScale && slot.portionScale !== 1 && (
+                              <span className="rounded-full bg-[#B88A38]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7E5A14]">
+                                {slot.portionScale}× portie
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMealId(meal.id);
+                              setChefFilter("all");
+                              setSelectedSlotId(slot.id);
+                              setViewMode("cook");
+                            }}
+                            className={`text-left font-serif text-base font-semibold hover:text-[#1B3A2D] ${
+                              done
+                                ? "line-through text-[#8C8073]"
+                                : "text-[#1E1C1A]"
+                            }`}
+                          >
+                            {recipe.name}
+                          </button>
+                          <p
+                            className={`text-xs leading-relaxed ${
+                              done ? "text-[#9B9083]" : "text-[#4A423A]"
+                            }`}
+                          >
+                            <Clock className="inline h-3.5 w-3.5 text-[#8A692C] mr-1 -mt-0.5" />
+                            {recipe.prepAhead}
+                          </p>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : visibleSlots.length > 0 ? (
         <>
+          {/* Quick-Switch Dish Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {visibleSlots.map(({ slot, recipe }) => {
               const active = activeEntry?.slot.id === slot.id;
@@ -192,6 +558,9 @@ export function CookingModeView({
                   <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider opacity-80">
                     <span>{slot.label}</span>
                     {slot.assignedChef && <span>· {slot.assignedChef}</span>}
+                    {slot.portionScale && slot.portionScale !== 1 && (
+                      <span>· {slot.portionScale}×</span>
+                    )}
                   </div>
                   <div className="font-serif text-sm font-semibold mt-0.5 max-w-[220px] truncate">
                     {recipe.name}
@@ -204,18 +573,18 @@ export function CookingModeView({
           {/* Active Kitchen Recipe Sheet */}
           {activeEntry && (
             <div className="rounded-3xl border border-[#E5DBC9] bg-white shadow-xs overflow-hidden">
-              <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-5 py-4 sm:px-6">
+              <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-4 py-4 sm:px-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
                     {activeEntry.recipe.imageUrl && (
                       <DishThumb
                         src={activeEntry.recipe.imageUrl}
                         alt={activeEntry.recipe.name}
-                        className="h-16 w-20 sm:h-20 sm:w-28 shrink-0 rounded-xl border border-[#E5DBC9]"
+                        className="h-14 w-18 sm:h-20 sm:w-28 shrink-0 rounded-xl border border-[#E5DBC9]"
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#7C2332] font-semibold">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#7C2332] font-semibold">
                         <span>{activeEntry.slot.label}</span>
                         {activeEntry.slot.assignedChef && (
                           <span className="rounded-full bg-[#1B3A2D]/10 px-2.5 py-0.5 text-[#1B3A2D]">
@@ -223,8 +592,14 @@ export function CookingModeView({
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1 rounded-full bg-white border border-[#DED4C4] px-2.5 py-0.5 text-[#4A423A]">
-                          <Users className="h-3 w-3" /> {activeMeal.guests.length} eters
+                          <Users className="h-3 w-3" /> {activeMeal.guests.length}p
                         </span>
+                        {/* #7 Portion Scale badge */}
+                        {activePortionScale !== 1 && (
+                          <span className="rounded-full bg-[#B88A38]/20 px-2.5 py-0.5 font-semibold text-[#7E5A14]">
+                            {activePortionScale}× gang-portie
+                          </span>
+                        )}
                       </div>
                       <h2 className="mt-1.5 font-serif text-xl sm:text-2xl font-semibold text-[#1E1C1A]">
                         {activeEntry.recipe.name}
@@ -238,22 +613,47 @@ export function CookingModeView({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-semibold text-[#1B3A2D] hover:text-[#7C2332] underline underline-offset-2"
                           >
-                            Origineel recept / Video <ExternalLink className="h-3.5 w-3.5" />
+                            Origineel recept / Video{" "}
+                            <ExternalLink className="h-3.5 w-3.5" />
                           </a>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#7C2332]/20 bg-[#7C2332]/[0.05] px-3 py-2 text-xs text-[#7C2332]">
-                    <span className="font-semibold flex items-center gap-1">
-                      <Wine className="h-3.5 w-3.5" /> {activeEntry.recipe.winePairing.primary}
+                  {/* #15 Chosen wine prominently displayed */}
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      activeChosenWine
+                        ? "border-[#7C2332]/40 bg-[#7C2332] text-white shadow-xs"
+                        : "border-[#7C2332]/20 bg-[#7C2332]/[0.05] text-[#7C2332]"
+                    }`}
+                  >
+                    <span className="font-semibold flex items-center gap-1.5">
+                      <Wine className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {activeChosenWine ||
+                          activeEntry.recipe.winePairing.primary}
+                      </span>
+                    </span>
+                    <span className="block text-[10px] opacity-85 mt-0.5">
+                      {activeChosenWine
+                        ? `✓ Gekozen fles${
+                            activeEntry.slot.wineBottles
+                              ? ` · ${activeEntry.slot.wineBottles} ${
+                                  activeEntry.slot.wineBottles === 1
+                                    ? "fles"
+                                    : "flessen"
+                                }`
+                              : ""
+                          }`
+                        : "Sommelier-suggestie"}
                     </span>
                   </div>
                 </div>
 
-                {/* Prep & Chef Tip */}
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+                {/* Desktop Prep & Chef Tip */}
+                <div className="hidden md:grid mt-3 gap-2 sm:grid-cols-2 text-xs">
                   {activeEntry.recipe.prepAhead && (
                     <div className="rounded-xl bg-white border border-[#E5DBC9] px-3.5 py-2.5 text-[#4A423A]">
                       <span className="font-semibold text-[#8A692C] inline-flex items-center gap-1 mr-1.5">
@@ -271,12 +671,92 @@ export function CookingModeView({
                 </div>
               </div>
 
-              {/* Two-column Kitchen Layout: Mise-en-place + Steps */}
+              {/* #6 Sticky Mobile Mini-Tabs (Ingrediënten | Stappen | Wijn & Tip) */}
+              <div className="md:hidden sticky top-[54px] z-20 border-b border-[#EFE8DC] bg-[#FAF7F2]/95 px-3 py-2 backdrop-blur-md">
+                <div className="grid grid-cols-3 rounded-xl bg-[#EFE8DC] p-1 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setMobileSection("ing")}
+                    className={`rounded-lg py-1.5 transition-colors ${
+                      mobileSection === "ing"
+                        ? "bg-white text-[#1B3A2D] shadow-xs"
+                        : "text-[#6B6156]"
+                    }`}
+                  >
+                    Ingrediënten ({activeEntry.recipe.ingredients.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSection("steps")}
+                    className={`rounded-lg py-1.5 transition-colors ${
+                      mobileSection === "steps"
+                        ? "bg-white text-[#1B3A2D] shadow-xs"
+                        : "text-[#6B6156]"
+                    }`}
+                  >
+                    Stappen ({activeEntry.recipe.steps.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSection("info")}
+                    className={`rounded-lg py-1.5 transition-colors ${
+                      mobileSection === "info"
+                        ? "bg-white text-[#1B3A2D] shadow-xs"
+                        : "text-[#6B6156]"
+                    }`}
+                  >
+                    Wijn &amp; Tip
+                  </button>
+                </div>
+              </div>
+
+              {/* Mobile Wijn & Tip panel */}
+              {mobileSection === "info" && (
+                <div className="md:hidden p-4 space-y-3 text-xs">
+                  <div className="rounded-xl border border-[#7C2332]/25 bg-[#7C2332]/[0.05] p-3.5 space-y-1">
+                    <div className="font-semibold text-[#7C2332] flex items-center gap-1.5">
+                      <Wine className="h-4 w-4" />
+                      {activeChosenWine
+                        ? `Gekozen wijn: ${activeChosenWine}`
+                        : `Suggestie: ${activeEntry.recipe.winePairing.primary}`}
+                    </div>
+                    {activeEntry.recipe.winePairing.notes && (
+                      <p className="text-[#4A423A]">
+                        {activeEntry.recipe.winePairing.notes}
+                      </p>
+                    )}
+                  </div>
+                  {activeEntry.recipe.prepAhead && (
+                    <div className="rounded-xl border border-[#E5DBC9] bg-[#FAF7F2] p-3.5 text-[#4A423A]">
+                      <div className="font-semibold text-[#8A692C] flex items-center gap-1 mb-1">
+                        <Clock className="h-3.5 w-3.5" /> Voorbereiding
+                      </div>
+                      {activeEntry.recipe.prepAhead}
+                    </div>
+                  )}
+                  <div className="rounded-xl border border-[#E5DBC9] bg-[#FAF7F2] p-3.5 text-[#4A423A]">
+                    <div className="font-semibold text-[#1B3A2D] flex items-center gap-1 mb-1">
+                      <Sparkles className="h-3.5 w-3.5" /> Chef-tip
+                    </div>
+                    {activeEntry.recipe.chefTip}
+                  </div>
+                </div>
+              )}
+
+              {/* Two-column Kitchen Layout (desktop) / Tabbed (mobile) */}
               <div className="grid md:grid-cols-5 divide-y md:divide-y-0 md:divide-x divide-[#EFE8DC]">
                 {/* Mise-en-place Ingredients */}
-                <div className="md:col-span-2 p-5 sm:p-6">
+                <div
+                  className={`md:col-span-2 p-4 sm:p-6 ${
+                    mobileSection === "ing" ? "block" : "hidden md:block"
+                  }`}
+                >
                   <h3 className="font-serif text-lg font-semibold text-[#1E1C1A] mb-3">
-                    Mise-en-place ({activeMeal.guests.length}p)
+                    Mise-en-place ({activeMeal.guests.length}p
+                    {activePortionScale !== 1
+                      ? ` · ${activePortionScale}×`
+                      : ""}
+                    )
                   </h3>
                   <ul className="space-y-2">
                     {activeEntry.recipe.ingredients.map((ing, idx) => {
@@ -285,7 +765,7 @@ export function CookingModeView({
                       const scaled = scaleIngredientAmount(
                         ing.amount,
                         activeEntry.recipe.servings,
-                        activeMeal.guests.length
+                        activeScaledGuests
                       );
                       return (
                         <li key={key}>
@@ -297,7 +777,7 @@ export function CookingModeView({
                                 [key]: !prev[key],
                               }))
                             }
-                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-sm transition-colors ${
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2.5 text-left text-sm transition-colors ${
                               done
                                 ? "bg-[#FAF7F2] text-[#9B9083] line-through"
                                 : "hover:bg-[#FAF7F2] text-[#1E1C1A]"
@@ -325,8 +805,12 @@ export function CookingModeView({
                   </ul>
                 </div>
 
-                {/* Steps */}
-                <div className="md:col-span-3 p-5 sm:p-6">
+                {/* Steps + #2 Clickable Timers */}
+                <div
+                  className={`md:col-span-3 p-4 sm:p-6 ${
+                    mobileSection === "steps" ? "block" : "hidden md:block"
+                  }`}
+                >
                   <h3 className="font-serif text-lg font-semibold text-[#1E1C1A] mb-3 flex items-center gap-2">
                     <Flame className="h-4.5 w-4.5 text-[#7C2332]" />
                     Bereiding (tik om af te vinken)
@@ -335,8 +819,16 @@ export function CookingModeView({
                     {activeEntry.recipe.steps.map((step, i) => {
                       const key = `${activeEntry.slot.id}-step-${i}`;
                       const done = Boolean(doneSteps[key]);
+                      const durations = extractDurations(step);
                       return (
-                        <li key={key}>
+                        <li
+                          key={key}
+                          className={`rounded-2xl border p-3.5 transition-all ${
+                            done
+                              ? "border-[#EFE8DC] bg-[#FAF7F2] text-[#9B9083]"
+                              : "border-[#E5DBC9] bg-white text-[#1E1C1A] hover:border-[#1B3A2D]/40"
+                          }`}
+                        >
                           <button
                             type="button"
                             onClick={() =>
@@ -345,10 +837,8 @@ export function CookingModeView({
                                 [key]: !prev[key],
                               }))
                             }
-                            className={`flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left text-sm sm:text-base leading-relaxed transition-all ${
-                              done
-                                ? "border-[#EFE8DC] bg-[#FAF7F2] text-[#9B9083] line-through"
-                                : "border-[#E5DBC9] bg-white text-[#1E1C1A] hover:border-[#1B3A2D]/40"
+                            className={`flex w-full items-start gap-3 text-left text-sm sm:text-base leading-relaxed ${
+                              done ? "line-through" : ""
                             }`}
                           >
                             <span
@@ -362,6 +852,26 @@ export function CookingModeView({
                             </span>
                             <span>{step}</span>
                           </button>
+                          {durations.length > 0 && !done && (
+                            <div className="mt-2.5 ml-9 flex flex-wrap gap-1.5">
+                              {durations.map((dur) => (
+                                <button
+                                  key={dur.seconds}
+                                  type="button"
+                                  onClick={() =>
+                                    startTimer(
+                                      activeEntry.recipe.name.slice(0, 22),
+                                      dur
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-full border border-[#1B3A2D]/30 bg-[#FAF7F2] px-3 py-1 text-xs font-semibold text-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+                                >
+                                  <Timer className="h-3.5 w-3.5" /> Start{" "}
+                                  {dur.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </li>
                       );
                     })}
@@ -373,7 +883,8 @@ export function CookingModeView({
         </>
       ) : (
         <div className="rounded-2xl border border-dashed border-[#D8CCB8] bg-white p-10 text-center text-sm text-[#7A6F63]">
-          Nog geen gerechten ingepland voor <strong>{activeMeal.title}</strong>. Kies eerst gerechten in het <strong>Menu</strong>-overzicht!
+          Nog geen gerechten ingepland voor <strong>{activeMeal.title}</strong>.
+          Kies eerst gerechten in het <strong>Menu</strong>-overzicht!
         </div>
       )}
     </div>
