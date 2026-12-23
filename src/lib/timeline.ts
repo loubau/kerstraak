@@ -10,6 +10,7 @@ export interface TimelineEvent {
   title: string;
   detail: string;
   ovenTemp?: string;
+  ovenConflict?: string;
   chef?: string | null;
   recipeId?: string;
   slotId?: string;
@@ -199,6 +200,20 @@ export function buildMealTimeline(
     const ovenTemp = detectOvenTemp(recipe);
     const bakeMin = detectBakeMinutes(recipe);
     const textLower = `${recipe.name} ${recipe.steps.join(" ")}`.toLowerCase();
+    const prepLower = (recipe.prepAhead || "").toLowerCase();
+
+    // Cold / make-ahead desserts (like Bûche de Noël) are NOT baked right before serving!
+    const isColdMakeAheadDessert =
+      slot.allowedCourses.includes("na") &&
+      (recipe.id === "arch-buche-mary-berry" ||
+        (/1 dag vooraf|dagen vooraf|opstijven|vriezer|koud/.test(prepLower) &&
+          !/grill|warm uit de oven|direct uit de oven|heet serveren/.test(
+            textLower
+          )));
+
+    // Make-ahead stovetop-reheat dishes (like Ies' Knospuree) are reheated au bain-marie, not in the oven!
+    const isBainMarieReheat =
+      recipe.id === "ies-knospuree" || /au bain-marie op/.test(prepLower);
 
     // Room-temp lead time for beef/duck/meat mains
     if (
@@ -211,15 +226,41 @@ export function buildMealTimeline(
         timeLabel: formatMinutesToHHMM(baseMin + serveOff - 75),
         role: "kitchen",
         title: `Uit koelkast: ${recipe.name}`,
-        detail: "Op kamertemperatuur laten komen (of Wellington koud klaarzetten voor de oven).",
+        detail:
+          "Op kamertemperatuur laten komen (of Wellington koud klaarzetten voor de oven).",
         chef: slot.assignedChef,
         recipeId: recipe.id,
         slotId: slot.id,
       });
     }
 
-    // Oven / active cook start
-    if (ovenTemp) {
+    if (isColdMakeAheadDessert) {
+      const pullOff = serveOff - 30;
+      events.push({
+        id: `${meal.id}-${slot.id}-pull`,
+        offsetMinutes: pullOff,
+        timeLabel: formatMinutesToHHMM(baseMin + pullOff),
+        role: "kitchen",
+        title: `Uit koelkast: ${recipe.name}`,
+        detail: `${slot.label} · 30 min voor serveren op temperatuur laten komen en garneren.`,
+        chef: slot.assignedChef,
+        recipeId: recipe.id,
+        slotId: slot.id,
+      });
+    } else if (isBainMarieReheat) {
+      const reheatOff = serveOff - 20;
+      events.push({
+        id: `${meal.id}-${slot.id}-reheat`,
+        offsetMinutes: reheatOff,
+        timeLabel: formatMinutesToHHMM(baseMin + reheatOff),
+        role: "kitchen",
+        title: `Opwarmen (fornuis): ${recipe.name}`,
+        detail: `${slot.label} · rustig au bain-marie of op laag vuur doorwarmen (geen oven nodig).`,
+        chef: slot.assignedChef,
+        recipeId: recipe.id,
+        slotId: slot.id,
+      });
+    } else if (ovenTemp) {
       const restMin = /wellington|eendenborst/.test(textLower) ? 12 : 5;
       const startOff = serveOff - bakeMin - restMin;
       events.push({
@@ -236,7 +277,10 @@ export function buildMealTimeline(
         recipeId: recipe.id,
         slotId: slot.id,
       });
-    } else if (slot.allowedCourses.includes("hoofd") || slot.allowedCourses.includes("tussen")) {
+    } else if (
+      slot.allowedCourses.includes("hoofd") ||
+      slot.allowedCourses.includes("tussen")
+    ) {
       const startOff = serveOff - 15;
       events.push({
         id: `${meal.id}-${slot.id}-cook`,
@@ -257,7 +301,11 @@ export function buildMealTimeline(
       wineLabel &&
       !wineLabel.startsWith("Volgt het") &&
       !wineLabel.startsWith("Nog te bepalen");
-    if (!meal.isBuffet || slot.allowedCourses.includes("amuse") || slot.allowedCourses.includes("na")) {
+    if (
+      !meal.isBuffet ||
+      slot.allowedCourses.includes("amuse") ||
+      slot.allowedCourses.includes("na")
+    ) {
       events.push({
         id: `${meal.id}-${slot.id}-serve`,
         offsetMinutes: serveOff,
@@ -275,5 +323,22 @@ export function buildMealTimeline(
   }
 
   events.sort((a, b) => a.offsetMinutes - b.offsetMinutes);
+
+  // Flag overlapping oven events with different temperatures (within 25 min)
+  const ovenEvents = events.filter((e) => e.ovenTemp);
+  for (let i = 0; i < ovenEvents.length; i++) {
+    for (let j = i + 1; j < ovenEvents.length; j++) {
+      const a = ovenEvents[i];
+      const b = ovenEvents[j];
+      if (
+        a.ovenTemp !== b.ovenTemp &&
+        Math.abs(a.offsetMinutes - b.offsetMinutes) <= 25
+      ) {
+        a.ovenConflict = `Let op: overlapt met ${b.ovenTemp}`;
+        b.ovenConflict = `Let op: overlapt met ${a.ovenTemp}`;
+      }
+    }
+  }
+
   return events;
 }

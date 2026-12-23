@@ -163,7 +163,7 @@ export function AddDishModal({
             autoFocus
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="Bijv. Gordon Ramsay's Beef Wellington of Gepofte prei"
+            placeholder="Bijv. Beef Wellington of Gepofte prei"
             className="w-full rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-sm focus:border-[#1B3A2D] focus:outline-none"
           />
         </div>

@@ -134,6 +134,7 @@ export function CookingModeView({
 
   // #2 Active countdown timers
   const [timers, setTimers] = useState<ActiveTimer[]>([]);
+  const dishBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Sync if parent jumps directly to a specific meal/slot (#17)
   useEffect(() => {
@@ -144,6 +145,16 @@ export function CookingModeView({
       setSelectedSlotId(initialSlotId);
     }
   }, [initialMealId, initialSlotId]);
+
+  // Auto-scroll active dish chip into view in the horizontal carousel
+  useEffect(() => {
+    const id = selectedSlotId;
+    if (!id || viewMode !== "cook") return;
+    const el = dishBtnRefs.current[id];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [selectedSlotId, viewMode, mealId]);
 
   // #1 Wake Lock lifecycle
   useEffect(() => {
@@ -607,6 +618,11 @@ export function CookingModeView({
                           🔥 {ev.ovenTemp}
                         </span>
                       )}
+                      {ev.ovenConflict && (
+                        <span className="rounded-full bg-rose-100 px-2 py-0.2 text-[10px] font-bold text-rose-800">
+                          ⚠️ {ev.ovenConflict}
+                        </span>
+                      )}
                       {ev.chef && (
                         <span className="rounded-full bg-[#1B3A2D]/10 px-2 py-0.2 text-[10px] font-semibold text-[#1B3A2D]">
                           {ev.chef}
@@ -736,6 +752,9 @@ export function CookingModeView({
               return (
                 <button
                   key={slot.id}
+                  ref={(el) => {
+                    dishBtnRefs.current[slot.id] = el;
+                  }}
                   type="button"
                   onClick={() => setSelectedSlotId(slot.id)}
                   className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition-all ${
@@ -876,8 +895,12 @@ export function CookingModeView({
                 )}
               </div>
 
-              {/* #6 Sticky Mobile Mini-Tabs (Ingrediënten | Stappen | Wijn & Tip) */}
-              <div className="md:hidden sticky top-[54px] z-20 border-b border-[#EFE8DC] bg-[#FAF7F2]/95 px-3 py-2 backdrop-blur-md">
+              {/* #6 Sticky Mobile Mini-Tabs (drops cleanly below active timer bar so it is NEVER occluded!) */}
+              <div
+                className={`md:hidden sticky z-20 border-b border-[#EFE8DC] bg-[#FAF7F2]/95 px-3 py-2 backdrop-blur-md transition-[top] ${
+                  timers.length > 0 ? "top-[106px]" : "top-[54px]"
+                }`}
+              >
                 <div className="grid grid-cols-3 rounded-xl bg-[#EFE8DC] p-1 text-xs font-semibold">
                   <button
                     type="button"
@@ -1007,9 +1030,9 @@ export function CookingModeView({
                                 : "hover:bg-[#FAF7F2] text-[#1E1C1A]"
                             }`}
                           >
-                            <span className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex items-start gap-2.5 min-w-0">
                               <span
-                                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
                                   done
                                     ? "bg-[#1B3A2D] border-[#1B3A2D] text-white"
                                     : "border-[#CFC4B2] bg-white"
@@ -1017,7 +1040,9 @@ export function CookingModeView({
                               >
                                 {done && <Check className="h-3.5 w-3.5" />}
                               </span>
-                              <span className="truncate">{ing.item}</span>
+                              <span className="leading-snug break-words">
+                                {ing.item}
+                              </span>
                             </span>
                             <span className="shrink-0 font-mono text-xs font-semibold text-[#1B3A2D] bg-[#F3EDE2] px-2 py-0.5 rounded">
                               {formatScaledAmount(scaled, ing.unit)}

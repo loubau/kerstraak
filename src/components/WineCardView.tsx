@@ -225,7 +225,7 @@ export function WineCardView({
                                   autoFocus
                                   value={draftWine}
                                   onChange={(e) => setDraftWine(e.target.value)}
-                                  placeholder="Bijv. Chablis Premier Cru 2022 of eigen fles..."
+                                  placeholder="Bijv. Chablis Premier Cru of eigen fles..."
                                   className="flex-1 rounded-lg border border-[#DED4C4] bg-white px-3 py-1.5 text-sm text-[#1E1C1A] focus:border-[#7C2332] focus:outline-none"
                                 />
                                 <div className="flex items-center gap-1.5 shrink-0">

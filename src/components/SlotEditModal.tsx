@@ -13,6 +13,8 @@ import {
   Pin,
   Trash2,
   Plus,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { CourseSlot, CourseType, KerstraakState, MealPlan, Recipe } from "@/lib/types";
 import { rankRecipesForSlot } from "@/lib/scoring";
@@ -70,6 +72,7 @@ export function SlotEditModal({
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"all" | "voted" | "2026" | "archive">("all");
   const [showAddDishModal, setShowAddDishModal] = useState(false);
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
 
   useBodyScrollLock(Boolean(slot));
 
@@ -135,8 +138,34 @@ export function SlotEditModal({
           </button>
         </div>
 
-        {/* Slot Name / Type + Chef Assignment & Fixed Strip */}
-        <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-5 py-3 space-y-2.5">
+        {/* Slot Name / Type + Chef Assignment & Fixed Strip (collapsible on mobile so dish list gets 600px!) */}
+        <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-4 py-2.5 sm:px-5 sm:py-3 space-y-2.5">
+          {/* Mobile summary toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileSettingsOpen((v) => !v)}
+            className="sm:hidden flex w-full items-center justify-between gap-2 rounded-xl border border-[#DED4C4] bg-white px-3 py-2 text-xs text-[#1E1C1A]"
+          >
+            <span className="truncate text-left">
+              <strong>Instellingen:</strong>{" "}
+              {slot.assignedChef ? slot.assignedChef : "Geen kok"} ·{" "}
+              {slot.portionScale && slot.portionScale !== 1
+                ? `${slot.portionScale}×`
+                : "1×"}
+              {slot.selectedWine ? ` · 🍷 ${slot.selectedWine}` : ""}
+            </span>
+            {mobileSettingsOpen ? (
+              <ChevronUp className="h-4 w-4 shrink-0 text-[#6B6156]" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0 text-[#6B6156]" />
+            )}
+          </button>
+
+          <div
+            className={`${
+              mobileSettingsOpen ? "block" : "hidden"
+            } sm:block space-y-2.5`}
+          >
           {onUpdateSlotMeta && (
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
@@ -259,7 +288,7 @@ export function SlotEditModal({
                     currentRecipe &&
                     !currentRecipe.winePairing.primary.startsWith("Volgt het")
                       ? `Suggestie: ${currentRecipe.winePairing.primary}`
-                      : "Kies of typ een eigen wijn..."
+                      : "Eigen fles of wijn..."
                   }
                   className="flex-1 rounded-lg border border-[#DED4C4] bg-white px-2.5 py-1 text-xs text-[#1E1C1A] focus:border-[#7C2332] focus:outline-none"
                 />
@@ -336,6 +365,7 @@ export function SlotEditModal({
               </div>
             </div>
           )}
+          </div>
         </div>
 
         {/* Search & Filters */}
@@ -354,10 +384,10 @@ export function SlotEditModal({
             <div className="flex items-center gap-1.5 overflow-x-auto">
               {(
                 [
-                  { id: "all", label: "Beste match" },
-                  { id: "voted", label: "Vast & 👍 gestemd" },
-                  { id: "2026", label: "Nieuw 2026" },
-                  { id: "archive", label: "Archief '21–'25" },
+                  { id: "all", label: "Beste" },
+                  { id: "voted", label: "Vast & 👍" },
+                  { id: "2026", label: "2026" },
+                  { id: "archive", label: "Archief" },
                 ] as const
               ).map((f) => (
                 <button
