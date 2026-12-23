@@ -64,11 +64,11 @@ export function RecipeModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/40 backdrop-blur-[2px] transition-opacity"
+      className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/40 pt-10 sm:pt-0 backdrop-blur-[2px] transition-opacity"
       onClick={onClose}
     >
       <div
-        className="relative h-[92vh] sm:h-full w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-[#FAF7F2] shadow-2xl border-t sm:border-t-0 sm:border-l border-[#E5DBC9]"
+        className="relative max-h-[85dvh] sm:max-h-none sm:h-full w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-none bg-[#FAF7F2] pb-[env(safe-area-inset-bottom)] shadow-2xl border-t sm:border-t-0 sm:border-l border-[#E5DBC9]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[#CFC4B2] sm:hidden" />
