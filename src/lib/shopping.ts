@@ -30,6 +30,14 @@ function normalizeUnit(unit: string): { canonical: string; factor: number } {
     return { canonical: "tl", factor: 1 };
   if (u === "st" || u === "stuk" || u === "stuks" || u === "")
     return { canonical: "stuks", factor: 1 };
+  if (u === "stengel" || u === "stengels")
+    return { canonical: "stengels", factor: 1 };
+  if (u === "teen" || u === "tenen")
+    return { canonical: "tenen", factor: 1 };
+  if (u === "takje" || u === "takjes")
+    return { canonical: "takjes", factor: 1 };
+  if (u === "bosje" || u === "bosjes")
+    return { canonical: "bosje", factor: 1 };
   return { canonical: u, factor: 1 };
 }
 
@@ -122,6 +130,39 @@ function canonicalizeIngredientName(raw: string): { keyName: string; displayName
     if (/^(stevige\s+gelijke\s+)?prei(en)?$/.test(low)) {
       return { keyName: "prei", displayName: "Prei" };
     }
+    if (/^kaneelstokje(s)?$|^ceylon\s+kaneelstokje(s)?$/.test(low)) {
+      return { keyName: "kaneelstokjes", displayName: "Ceylon kaneelstokjes" };
+    }
+    if (/^(verse\s+)?tijm$/.test(low)) {
+      return { keyName: "verse tijm", displayName: "Verse tijm" };
+    }
+    if (/^(verse\s+)?bieslook$/.test(low)) {
+      return { keyName: "verse bieslook", displayName: "Verse bieslook" };
+    }
+    if (/^(verse\s+)?salie$/.test(low)) {
+      return { keyName: "verse salie", displayName: "Verse salie" };
+    }
+    if (/^(extra\s+vierge\s+|neutrale\s+)?olijfolie$/.test(low)) {
+      return { keyName: "olijfolie", displayName: "Olijfolie" };
+    }
+    if (/^(neutrale\s+)?zonnebloemolie$/.test(low)) {
+      return { keyName: "zonnebloemolie", displayName: "Zonnebloemolie" };
+    }
+    if (/^(bloemen)?honing$/.test(low)) {
+      return { keyName: "bloemenhoning", displayName: "Bloemenhoning" };
+    }
+    if (/^ruby\s+port$|^rode\s+port$/.test(low)) {
+      return { keyName: "rode port", displayName: "Ruby / rode port" };
+    }
+    if (/^krachtige\s+rode\s+wijn$|^rode\s+wijn$/.test(low)) {
+      return { keyName: "rode wijn", displayName: "Rode wijn" };
+    }
+    if (/^(lichte\s+)?rijstazijn$/.test(low)) {
+      return { keyName: "rijstazijn", displayName: "Lichte rijstazijn" };
+    }
+    if (/^rode\s?wijnazijn$|^oude\s+rode\s+wijnazijn$|^wijnazijn$/.test(low)) {
+      return { keyName: "rode wijnazijn", displayName: "Rode wijnazijn" };
+    }
     if (/^(stevige\s+)?witlof(stronken)?$/.test(low)) {
       return { keyName: "witlof", displayName: "Witlof" };
     }
@@ -172,7 +213,19 @@ export function formatScaledAmount(amount: number | null, unit: string): string 
     : rounded.toFixed(2).replace(/\.?0+$/, "");
 
   if (canonical === "stuks") {
-    return `${formattedNum}×`;
+    return rounded === 1 ? "1 stuk" : `${formattedNum} stuks`;
+  }
+  if (canonical === "bosje") {
+    return rounded === 1 ? "1 bosje" : `${formattedNum} bosjes`;
+  }
+  if (canonical === "stengels") {
+    return rounded === 1 ? "1 stengel" : `${formattedNum} stengels`;
+  }
+  if (canonical === "tenen") {
+    return rounded === 1 ? "1 teen" : `${formattedNum} tenen`;
+  }
+  if (canonical === "takjes") {
+    return rounded === 1 ? "1 takje" : `${formattedNum} takjes`;
   }
   return `${formattedNum} ${canonical}`;
 }

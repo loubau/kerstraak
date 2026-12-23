@@ -21,7 +21,7 @@ export const RECIPES_CHINESE_FINE: Recipe[] = [
       { item: "Lamsgehakt of schapenvlees (min. 20% vet)", amount: 750, unit: "g", category: "Vlees & Gevogelte" },
       { item: "Bleekselderij (ragfijn gesnipperd)", amount: 250, unit: "g", category: "Groente & Fruit" },
       { item: "Winterpeen (ragfijn geraspt/brunoise)", amount: 200, unit: "g", category: "Groente & Fruit" },
-      { item: "Bosui", amount: 6, unit: "stuks", category: "Groente & Fruit" },
+      { item: "Bosui", amount: 6, unit: "stengels", category: "Groente & Fruit" },
       { item: "Verse gember", amount: 40, unit: "g", category: "Groente & Fruit" },
       { item: "Patentbloem (voor handgemaakt deeg)", amount: 600, unit: "g", category: "Kruideniers & Conserven" },
       { item: "Shaoxing rijstwijn", amount: 3, unit: "el", category: "Aziatische Toko" },
@@ -382,7 +382,8 @@ export const RECIPES_CHINESE_FINE: Recipe[] = [
       { item: "Gele kandijsuiker", amount: 90, unit: "g", category: "Aziatische Toko" },
       { item: "Gedroogde osmanthusbloemetjes (of osmanthussiroop)", amount: 2, unit: "el", category: "Aziatische Toko" },
       { item: "Verse gember", amount: 25, unit: "g", category: "Groente & Fruit" },
-      { item: "Gedroogde gojibessen & Chinese rode dadels", amount: 40, unit: "g", category: "Aziatische Toko" },
+      { item: "Gedroogde gojibessen", amount: 20, unit: "g", category: "Aziatische Toko" },
+      { item: "Chinese rode dadels (jujubes)", amount: 20, unit: "g", category: "Aziatische Toko" },
       { item: "Geroosterde walnoten", amount: 40, unit: "g", category: "Kruideniers & Conserven" },
     ],
     steps: [
