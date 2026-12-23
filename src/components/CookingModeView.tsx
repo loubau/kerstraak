@@ -17,9 +17,16 @@ import {
   Pause,
   Play,
   Plus,
+  CalendarClock,
+  NotebookPen,
 } from "lucide-react";
 import { KerstraakState, MealId, Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
+import {
+  buildMealTimeline,
+  getDefaultStartTime,
+  TimelineRole,
+} from "@/lib/timeline";
 import { DishThumb } from "./DishThumb";
 
 interface CookingModeViewProps {
@@ -28,6 +35,9 @@ interface CookingModeViewProps {
   currentUser: string;
   initialMealId?: MealId;
   initialSlotId?: string | null;
+  onUpdateStartTime?: (mealId: MealId, startTime: string) => void;
+  onToggleTimelineStep?: (stepKey: string) => void;
+  onUpdateReviewNote?: (recipeId: string, note: string) => void;
 }
 
 interface ActiveTimer {
@@ -98,8 +108,12 @@ export function CookingModeView({
   currentUser,
   initialMealId,
   initialSlotId,
+  onUpdateStartTime,
+  onToggleTimelineStep,
+  onUpdateReviewNote,
 }: CookingModeViewProps) {
-  const [viewMode, setViewMode] = useState<"cook" | "prep">("cook");
+  const [viewMode, setViewMode] = useState<"cook" | "timeline" | "prep">("cook");
+  const [timelineFilter, setTimelineFilter] = useState<"all" | TimelineRole>("all");
   const [mealId, setMealId] = useState<MealId>(initialMealId || "kerstavond");
   const [chefFilter, setChefFilter] = useState<string>(
     initialSlotId ? "all" : "mine"
@@ -281,6 +295,21 @@ export function CookingModeView({
   const activeScaledGuests = activeMeal.guests.length * activePortionScale;
   const activeChosenWine = activeEntry?.slot.selectedWine?.trim() || null;
 
+  // #1 & #3 Chronological Timeline + Sommelier schedule for activeMeal
+  const activeStartTime =
+    activeMeal.dinnerStartTime || getDefaultStartTime(activeMeal.id);
+  const timelineEvents = useMemo(
+    () => buildMealTimeline(activeMeal, allRecipes, activeStartTime),
+    [activeMeal, allRecipes, activeStartTime]
+  );
+  const visibleTimelineEvents = useMemo(
+    () =>
+      timelineFilter === "all"
+        ? timelineEvents
+        : timelineEvents.filter((e) => e.role === timelineFilter),
+    [timelineEvents, timelineFilter]
+  );
+
   return (
     <div className="space-y-4">
       {/* #2 & #34 Sticky Active Timers Bar (with Step #, Pause/Resume & +1m) */}
@@ -382,6 +411,17 @@ export function CookingModeView({
               </button>
               <button
                 type="button"
+                onClick={() => setViewMode("timeline")}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                  viewMode === "timeline"
+                    ? "bg-[#1B3A2D] text-white"
+                    : "text-[#5A5147] hover:bg-[#EFE8DC]"
+                }`}
+              >
+                <CalendarClock className="h-3.5 w-3.5" /> Draaiboek
+              </button>
+              <button
+                type="button"
                 onClick={() => setViewMode("prep")}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
                   viewMode === "prep"
@@ -393,7 +433,7 @@ export function CookingModeView({
               </button>
             </div>
 
-            {viewMode === "cook" && (
+            {(viewMode === "cook" || viewMode === "timeline") && (
               <div className="inline-flex items-center gap-1.5">
                 <select
                   aria-label="Kies maaltijd"
@@ -411,28 +451,30 @@ export function CookingModeView({
                   ))}
                 </select>
 
-                <label className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1 text-xs font-medium text-[#5A5147]">
-                  <ChefHat className="h-3.5 w-3.5 text-[#7C2332] shrink-0" />
-                  <select
-                    aria-label="Filter op kok"
-                    value={chefFilter}
-                    onChange={(e) => {
-                      setChefFilter(e.target.value);
-                      setSelectedSlotId(null);
-                    }}
-                    className="bg-transparent text-xs font-semibold text-[#1E1C1A] focus:outline-none"
-                  >
-                    <option value="mine">Mij ({currentUser})</option>
-                    <option value="all">Iedereen ({cookableSlots.length})</option>
-                    {chefsInMeal
-                      .filter((c) => c !== currentUser && c !== "Samen")
-                      .map((chef) => (
-                        <option key={chef} value={chef}>
-                          {chef}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                {viewMode === "cook" && (
+                  <label className="inline-flex items-center gap-1 rounded-full border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1 text-xs font-medium text-[#5A5147]">
+                    <ChefHat className="h-3.5 w-3.5 text-[#7C2332] shrink-0" />
+                    <select
+                      aria-label="Filter op kok"
+                      value={chefFilter}
+                      onChange={(e) => {
+                        setChefFilter(e.target.value);
+                        setSelectedSlotId(null);
+                      }}
+                      className="bg-transparent text-xs font-semibold text-[#1E1C1A] focus:outline-none"
+                    >
+                      <option value="mine">Mij ({currentUser})</option>
+                      <option value="all">Iedereen ({cookableSlots.length})</option>
+                      {chefsInMeal
+                        .filter((c) => c !== currentUser && c !== "Samen")
+                        .map((chef) => (
+                          <option key={chef} value={chef}>
+                            {chef}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
               </div>
             )}
           </div>
@@ -464,8 +506,135 @@ export function CookingModeView({
           )}
       </div>
 
-      {/* === #5 PREP-SCHEMA VIEW === */}
-      {viewMode === "prep" ? (
+      {/* === #1 & #3 DRAAIBOEK + GASTHEER/SOMMELIER TIJDLIJN === */}
+      {viewMode === "timeline" ? (
+        <div className="rounded-3xl border border-[#E5DBC9] bg-white shadow-xs overflow-hidden">
+          <div className="border-b border-[#EFE8DC] bg-[#FAF7F2] px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#1E1C1A]">
+                Draaiboek · {activeMeal.title}
+              </h2>
+              <p className="text-xs text-[#6B6156]">
+                Automatische tijdslijn voor oven, keuken én gastheer/sommelier.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#DED4C4] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E1C1A]">
+                <Clock className="h-3.5 w-3.5 text-[#7C2332]" />
+                <span>Aan tafel:</span>
+                <input
+                  type="time"
+                  value={activeStartTime}
+                  onChange={(e) =>
+                    onUpdateStartTime?.(activeMeal.id, e.target.value)
+                  }
+                  className="font-mono text-xs font-bold text-[#1B3A2D] focus:outline-none cursor-pointer"
+                />
+              </label>
+              <div className="inline-flex items-center gap-1 rounded-full border border-[#E5DBC9] bg-white p-0.5 text-[11px] font-semibold">
+                {(
+                  [
+                    { id: "all", label: "Alles" },
+                    { id: "kitchen", label: "🔥 Keuken & Oven" },
+                    { id: "host", label: "🍷 Gastheer & Wijn" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setTimelineFilter(f.id)}
+                    className={`rounded-full px-2.5 py-1 transition-colors ${
+                      timelineFilter === f.id
+                        ? "bg-[#1B3A2D] text-white"
+                        : "text-[#5A5147] hover:bg-[#FAF7F2]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <ul className="divide-y divide-[#F3EDE2]">
+            {visibleTimelineEvents.map((ev) => {
+              const done = Boolean(state.completedTimelineSteps?.[ev.id]);
+              return (
+                <li
+                  key={ev.id}
+                  className={`flex items-start gap-3 px-4 py-3 sm:px-6 transition-colors ${
+                    done ? "bg-[#FAF7F2]/70 opacity-60" : "hover:bg-[#FAF7F2]/40"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleTimelineStep?.(ev.id)}
+                    aria-label={`Vink ${ev.title} af`}
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                      done
+                        ? "border-[#1B3A2D] bg-[#1B3A2D] text-white"
+                        : "border-[#CFC4B2] bg-white hover:border-[#1B3A2D]"
+                    }`}
+                  >
+                    {done && <Check className="h-3.5 w-3.5" />}
+                  </button>
+
+                  <span
+                    className={`shrink-0 rounded-lg px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                      ev.offsetMinutes === 0
+                        ? "bg-[#7C2332] text-white"
+                        : ev.role === "host"
+                        ? "bg-[#7C2332]/10 text-[#7C2332]"
+                        : "bg-[#1B3A2D]/10 text-[#1B3A2D]"
+                    }`}
+                  >
+                    {ev.timeLabel}
+                  </span>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-sm font-semibold ${
+                          done
+                            ? "line-through text-[#8C8073]"
+                            : "text-[#1E1C1A]"
+                        }`}
+                      >
+                        {ev.title}
+                      </span>
+                      {ev.ovenTemp && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.2 text-[10px] font-bold text-amber-900">
+                          🔥 {ev.ovenTemp}
+                        </span>
+                      )}
+                      {ev.chef && (
+                        <span className="rounded-full bg-[#1B3A2D]/10 px-2 py-0.2 text-[10px] font-semibold text-[#1B3A2D]">
+                          {ev.chef}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#5A5147]">{ev.detail}</p>
+                  </div>
+
+                  {ev.slotId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChefFilter("all");
+                        setSelectedSlotId(ev.slotId!);
+                        setViewMode("cook");
+                      }}
+                      className="shrink-0 rounded-lg border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1 text-[11px] font-semibold text-[#1B3A2D] hover:bg-[#1B3A2D] hover:text-white transition-colors"
+                    >
+                      Recept →
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : viewMode === "prep" ? (
         <div className="space-y-4">
           {prepByMeal.map(({ meal, entries }) => (
             <div
@@ -689,6 +858,22 @@ export function CookingModeView({
                     {activeEntry.recipe.chefTip}
                   </div>
                 </div>
+
+                {/* #5 Kerstraak '27 Note (desktop) */}
+                {onUpdateReviewNote && (
+                  <div className="hidden md:flex items-center gap-2 mt-2.5 rounded-xl border border-[#E5DBC9] bg-white px-3 py-1.5 text-xs">
+                    <NotebookPen className="h-3.5 w-3.5 text-[#8A692C] shrink-0" />
+                    <input
+                      type="text"
+                      value={state.reviewNotes?.[activeEntry.recipe.id] || ""}
+                      onChange={(e) =>
+                        onUpdateReviewNote(activeEntry.recipe.id, e.target.value)
+                      }
+                      placeholder="Notitie voor Kerstraak '27 (bijv. 5 min korter, perfecte portie, top wijn)..."
+                      className="flex-1 bg-transparent text-xs text-[#1E1C1A] placeholder-[#9B9083] focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* #6 Sticky Mobile Mini-Tabs (Ingrediënten | Stappen | Wijn & Tip) */}
@@ -760,6 +945,25 @@ export function CookingModeView({
                     </div>
                     {activeEntry.recipe.chefTip}
                   </div>
+                  {onUpdateReviewNote && (
+                    <div className="rounded-xl border border-[#E5DBC9] bg-white p-3 space-y-1.5">
+                      <label className="font-semibold text-[#8A692C] flex items-center gap-1 text-xs">
+                        <NotebookPen className="h-3.5 w-3.5" /> Notitie voor Kerstraak &rsquo;27
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={state.reviewNotes?.[activeEntry.recipe.id] || ""}
+                        onChange={(e) =>
+                          onUpdateReviewNote(
+                            activeEntry.recipe.id,
+                            e.target.value
+                          )
+                        }
+                        placeholder="Wat viel op? (bijv. portie, baktijd, wijnmatch...)"
+                        className="w-full rounded-lg border border-[#DED4C4] bg-[#FAF7F2] px-2.5 py-1.5 text-xs text-[#1E1C1A] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 

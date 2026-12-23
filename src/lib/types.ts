@@ -93,6 +93,8 @@ export interface MealPlan {
   guests: string[];
   slots: CourseSlot[];
   notes: string;
+  /** Target seating / start time in HH:MM, e.g. "19:00" */
+  dinnerStartTime?: string;
 }
 
 export type VoteValue = 1 | -1;
@@ -122,6 +124,10 @@ export interface KerstraakState {
   pantryItems: Record<string, boolean>;
   /** Partial stock notes per shopping item key, e.g. "al 1 kg in huis" */
   pantryNotes?: Record<string, string>;
+  /** Post-cooking feedback & lessons per recipeId for Kerstraak '27 */
+  reviewNotes?: Record<string, string>;
+  /** Shared checkmarks for timeline / sommelier draaiboek steps */
+  completedTimelineSteps?: Record<string, boolean>;
   extraGroceries?: ExtraGroceryItem[];
   customRecipes: Recipe[];
   updatedAt: string;

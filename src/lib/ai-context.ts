@@ -101,6 +101,16 @@ export function buildMenuContextMarkdown(
         .join(", ")}`
     );
   }
+  const reviewEntries = Object.entries(state.reviewNotes || {}).filter(
+    ([, note]) => note && note.trim().length > 0
+  );
+  if (reviewEntries.length > 0) {
+    lines.push(``);
+    lines.push(`## Lessen & Notities voor Kerstraak '27 (Live Feedback)`);
+    for (const [rid, note] of reviewEntries) {
+      lines.push(`- **${recipeMap.get(rid)?.name || rid}**: ${note.trim()}`);
+    }
+  }
   lines.push("");
 
   lines.push(

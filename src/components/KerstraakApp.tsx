@@ -105,6 +105,8 @@ export function KerstraakApp() {
   } | null>(null);
 
   const hydratedRef = useRef(false);
+  const lastServerUpdatedAtRef = useRef<string | undefined>(undefined);
+  const isSavingRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // #8 Smart date-based initial tab & meal on mount
@@ -168,6 +170,7 @@ export function KerstraakApp() {
       .then((data) => {
         if (!active) return;
         if (data?.state?.meals) {
+          lastServerUpdatedAtRef.current = data.state.updatedAt;
           setState({
             ...createDefaultState2026(),
             ...data.state,
@@ -198,8 +201,49 @@ export function KerstraakApp() {
     };
   }, []);
 
+  // #4 Gentle background sync every 15s so phones/iPads stay live in sync without clobbering
+  useEffect(() => {
+    const interval = setInterval(async () => {
+      if (!hydratedRef.current || isSavingRef.current) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      try {
+        const res = await fetch("/api/state", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remoteUpdatedAt = data?.state?.updatedAt as string | undefined;
+        if (
+          remoteUpdatedAt &&
+          remoteUpdatedAt !== lastServerUpdatedAtRef.current &&
+          !isSavingRef.current
+        ) {
+          lastServerUpdatedAtRef.current = remoteUpdatedAt;
+          setState({
+            ...createDefaultState2026(),
+            ...data.state,
+            votes: data.state.votes || {},
+            fixedRecipeIds: data.state.fixedRecipeIds || [
+              "ies-knospuree",
+              "arch-buche-mary-berry",
+              "fiona-jiaozi-lam-selderij-wortel",
+            ],
+            extraGroceries:
+              data.state.extraGroceries !== undefined
+                ? data.state.extraGroceries
+                : DEFAULT_EXTRA_GROCERIES,
+          });
+        }
+      } catch {
+        // Ignore transient network hiccups
+      }
+    }, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
   const persistState = useCallback((nextState: KerstraakState) => {
     if (!hydratedRef.current) return;
+    isSavingRef.current = true;
     setSaveStatus("saving");
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(async () => {
@@ -207,17 +251,23 @@ export function KerstraakApp() {
         const res = await fetch("/api/state", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ state: nextState }),
+          body: JSON.stringify({
+            state: nextState,
+            baseUpdatedAt: lastServerUpdatedAtRef.current,
+          }),
         });
         if (res.ok) {
           const d = await res.json();
           if (d.storageMode) setStorageMode(d.storageMode);
+          if (d.updatedAt) lastServerUpdatedAtRef.current = d.updatedAt;
           setSaveStatus("saved");
           setTimeout(() => setSaveStatus("idle"), 1600);
         }
       } catch (e) {
         console.error("Save failed:", e);
         setSaveStatus("idle");
+      } finally {
+        isSavingRef.current = false;
       }
     }, 300);
   }, []);
@@ -613,6 +663,34 @@ export function KerstraakApp() {
       ...prev,
       meals: prev.meals.map((m) => (m.id === mealId ? { ...m, notes } : m)),
     }));
+  }
+
+  function handleUpdateStartTime(mealId: MealId, dinnerStartTime: string) {
+    updateState((prev) => ({
+      ...prev,
+      meals: prev.meals.map((m) =>
+        m.id === mealId ? { ...m, dinnerStartTime } : m
+      ),
+    }));
+  }
+
+  function handleToggleTimelineStep(stepKey: string) {
+    updateState((prev) => ({
+      ...prev,
+      completedTimelineSteps: {
+        ...(prev.completedTimelineSteps || {}),
+        [stepKey]: !prev.completedTimelineSteps?.[stepKey],
+      },
+    }));
+  }
+
+  function handleUpdateReviewNote(recipeId: string, note: string) {
+    updateState((prev) => {
+      const nextNotes = { ...(prev.reviewNotes || {}) };
+      if (!note.trim()) delete nextNotes[recipeId];
+      else nextNotes[recipeId] = note;
+      return { ...prev, reviewNotes: nextNotes };
+    });
   }
 
   const fixedSet = useMemo(
@@ -1353,6 +1431,9 @@ export function KerstraakApp() {
             currentUser={currentUser}
             initialMealId={cookTarget.mealId}
             initialSlotId={cookTarget.slotId}
+            onUpdateStartTime={handleUpdateStartTime}
+            onToggleTimelineStep={handleToggleTimelineStep}
+            onUpdateReviewNote={handleUpdateReviewNote}
           />
         )}
 
@@ -1536,6 +1617,12 @@ export function KerstraakApp() {
         }
         guestCount={inspectedRecipe?.guestCount ?? 6}
         mealTitle={inspectedRecipe?.mealTitle}
+        reviewNote={
+          inspectedRecipe
+            ? state.reviewNotes?.[inspectedRecipe.recipe.id] || ""
+            : ""
+        }
+        onUpdateReviewNote={handleUpdateReviewNote}
         onAttachBookPhoto={handleAttachBookPhoto}
         onStartCooking={
           inspectedRecipe

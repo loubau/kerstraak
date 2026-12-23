@@ -12,6 +12,7 @@ import {
   Users,
   ChefHat,
   Flame,
+  NotebookPen,
 } from "lucide-react";
 import { Recipe } from "@/lib/types";
 import { formatScaledAmount, scaleIngredientAmount } from "@/lib/shopping";
@@ -23,6 +24,8 @@ interface RecipeModalProps {
   recipe: Recipe | null;
   guestCount: number;
   mealTitle?: string;
+  reviewNote?: string;
+  onUpdateReviewNote?: (recipeId: string, note: string) => void;
   onAttachBookPhoto?: (recipeId: string, photoDataUrl: string) => void;
   onStartCooking?: () => void;
   onClose: () => void;
@@ -32,6 +35,8 @@ export function RecipeModal({
   recipe,
   guestCount,
   mealTitle,
+  reviewNote,
+  onUpdateReviewNote,
   onAttachBookPhoto,
   onStartCooking,
   onClose,
@@ -299,6 +304,23 @@ export function RecipeModal({
               ))}
             </ol>
           </div>
+
+          {/* #5 Notitie voor Kerstraak '27 */}
+          {onUpdateReviewNote && (
+            <div className="rounded-2xl border border-[#E5DBC9] bg-white p-4 space-y-2">
+              <label className="text-xs font-semibold text-[#8A692C] flex items-center gap-1.5">
+                <NotebookPen className="h-3.5 w-3.5" />
+                Notitie voor Kerstraak &rsquo;27 (wordt opgeslagen in geheugen &amp; MCP)
+              </label>
+              <textarea
+                rows={2}
+                value={reviewNote || ""}
+                onChange={(e) => onUpdateReviewNote(recipe.id, e.target.value)}
+                placeholder="Bijv. '3 eendenborsten was perfect', '5 min korter in de oven', '10/10 met deze Saint-Émilion'..."
+                className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] px-3 py-2 text-xs sm:text-sm text-[#1E1C1A] placeholder-[#9B9083] focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
+              />
+            </div>
+          )}
 
           {/* External Source Link & #17 Start in Kookmodus */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EFE8DC]">
