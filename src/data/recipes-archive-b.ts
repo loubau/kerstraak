@@ -1011,7 +1011,7 @@ export const RECIPES_ARCHIVE_B: Recipe[] = [
     styleTags: ["Klassiek Frans", "Traditie", "Vegetarisch", "2021", "2022", "2024", "2025"],
     servings: 10,
     prepAhead: "De volledige Bûche kan 1 dag vooraf gemaakt, opgerold en met ganache bestreken worden — in de koelkast wordt hij prachtig snijdbaar; haal hem wel 30 min voor serveren uit de koelkast zodat het biscuit en de ganache zijdezacht aanvoelen.",
-    chefTip: "De onbetwiste Kerstavond-traditie! Gebruik voor een echte patisserie-upgrade 70% Valrhona/Callebaut chocolade in de ganache met een piepklein snufje zeezout en 1 el warme espresso: dat verdiept de cacao enorm zonder dat hij zwaarder wordt, en rol de warme biscuit vooraf op met een heel dun laagje kersen- of frambozencoulis!",
+    chefTip: "De onbetwiste Kerstavond-traditie! LET OP: gebruik echte DOUBLE CREAM (45–48% vet), GEEN gewone 35% slagroom — 35% slagroom blijft te dun voor Mary Berry's stevige vulling en dikke ganache. (Heb je toch alleen 35% slagroom in huis? Klop de vulling dan stijf met ~100 g mascarpone op 200 ml slagroom, en gebruik voor de ganache iets meer pure chocolade of een klontje roomboter.) Upgrade: 70% Valrhona/Callebaut chocolade met een snuf zeezout en 1 el warme espresso.",
     containsFishSeafood: false,
     containsOrganMeat: false,
     isVegetarian: true,
@@ -1021,7 +1021,7 @@ export const RECIPES_ARCHIVE_B: Recipe[] = [
       { item: "Zelfrijzend bakmeel", amount: 65, unit: "g", category: "Kruideniers & Conserven" },
       { item: "Donkere cacaopoeder", amount: 40, unit: "g", category: "Kruideniers & Conserven" },
       { item: "Goede pure chocolade (54–70%, fijngehakt)", amount: 300, unit: "g", category: "Kruideniers & Conserven" },
-      { item: "Slagroom (min. 35% vet, 300 ml ganache + 300 ml vulling)", amount: 600, unit: "ml", category: "Zuivel & Kaas" },
+      { item: "Double cream (45–48% vet — GEEN 35% slagroom! 300 ml ganache + 300 ml vulling)", amount: 600, unit: "ml", category: "Zuivel & Kaas", note: "45–48% vet! Alt: 2 delen 35% slagroom + 1 deel mascarpone" },
       { item: "Poedersuiker (om te bestuiven)", amount: 20, unit: "g", category: "Kruideniers & Conserven" },
     ],
     steps: [
@@ -1029,8 +1029,8 @@ export const RECIPES_ARCHIVE_B: Recipe[] = [
       "Klop de 4 eieren met de kristalsuiker en een snufje zout in de standmixer 6–8 min op hoge stand tot een dik, bleek, bijna wit lintbeslag (als je de garde optilt, blijft het spoor 5 sec liggen). Zeef het bakmeel en de cacao in twee porties erboven en spatel met zo min mogelijk bewegingen luchtig in achten erdoor.",
       "Giet het beslag in het bakblik, strijk egaal naar de hoeken met een paletmes en bak 8–10 min op 200 °C tot de bovenkant terugveert als je er licht op drukt (niet te lang bakken, anders scheurt hij bij het rollen!).",
       "Stort het hete biscuit meteen omgekeerd op het bepoederde bakpapier, trek het bovenste bakpapier voorzichtig los en rol het warme biscuit met het nieuwe bakpapier ertussen vanaf de lange zijde strak op; laat volledig afkoelen op een rooster.",
-      "Breng intussen voor de ganache 300 ml slagroom net aan de kook, giet over de fijngehakte chocolade en een snuf zout, laat 2 min staan en roer vanuit het midden glad tot een spiegelende ganache; laat 1–2 uur opstijven tot smeerbare chocopasta-dikte.",
-      "Klop de resterende 300 ml ijskoude slagroom met 1 el poedersuiker tot stevige, zachte pieken. Rol het afgekoelde biscuit voorzichtig uit, bestrijk met de slagroom (laat 2 cm aan de verste rand vrij) en rol hem nu zonder papier strak maar voorzichtig weer op.",
+      "Breng intussen voor de ganache 300 ml double cream (45–48% vet) net aan de kook, giet over de fijngehakte chocolade en een snuf zout, laat 2 min staan en roer vanuit het midden glad tot een spiegelende ganache; laat 1–2 uur opstijven tot smeerbare chocopasta-dikte.",
+      "Klop de resterende 300 ml ijskoude double cream (45–48% vet) met 1 el poedersuiker tot stevige, zachte pieken. Rol het afgekoelde biscuit voorzichtig uit, bestrijk met de geklopte double cream (laat 2 cm aan de verste rand vrij) en rol hem nu zonder papier strak maar voorzichtig weer op.",
       "Snijd desgewenst schuin een klein stukje van één uiteinde en zet dat als zijtak tegen de stam aan. Bestrijk de hele Bûche met de ganache, trek met een vork lange schors-groeven, bestuif vlak voor het serveren heel licht met poedersuiker als 'verse sneeuw' en werk af met glanzende rode bessen.",
     ],
     winePairing: {

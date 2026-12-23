@@ -1,5 +1,21 @@
 import { KerstraakState, Recipe } from "./types";
 
+/**
+ * Single source of truth for Kerstraak AI Chef, Context Markdown & MCP Server instructions.
+ * Any feedback or hard culinary lesson learned by the family MUST be recorded here so
+ * the context file, in-app Chef AI, and MCP server instructions always stay 100% identical.
+ */
+export const KERSTRAAK_SHARED_INSTRUCTIONS = `## Vaste Kerstraak-regels, Lessen & Ingrediënt-afspraken (NOOIT breken)
+- **Stijl & Richtlijnen**: Verfijnde Franse basis met Chinese & Zuidoost-Aziatische fusion-invloeden van topchefs/boeken (Ottolenghi, Bijdendijk, Lindenhoff, De Zilveren Lepel, De Nieuwe Franse Keuken [NFK], Fuchsia Dunlop, Fallow London, Gordon Ramsay). Feestelijk en bijzonder, maar minder overdadig/zwaar dan 2025.
+- **Dieetwensen Leonie**: Geen vis, zeevruchten, slakken of orgaanvlees (max. 1–2 uitzonderingen verspreid over kerst is prima, die slaat ze over).
+- **Vast anker**: Ies maakt knolselderijpuree (knospuree) — komt bij meerdere diners terug als bijgerecht; pas op voor over-dosering op de boodschappenlijst als hij op meerdere dagen staat.
+- **CRUCIAAL — Double cream ≠ 35% slagroom**: In Engelse recepten zoals Mary Berry's Bûche de Noël / Yule Log staat *double cream* — dat heeft **45–48% vet** (NOOIT vertalen naar of vervangen door Nederlandse 35% slagroom!). Indien echte double cream niet verkrijgbaar is, gebruik 2 delen 35% slagroom + 1 deel mascarpone.
+- **Exacte boekrecepten behouden**: Bewaar bij NFK-recepten (Welsh Rarebit p.31, Sauce Robert p.98 *"De mosterd mag nooit aan de kook komen"*, Sabayon p.427) en *Frankrijks Chef-Koks Presenteren Desserts* p.184 (Gegrilde vijgen met kirsch, crème fraîche, gemalen amandelen) altijd de exacte hoeveelheden en oorspronkelijke bereidingsbeschrijvingen.
+- **Lindenhoff Oeufs en cocotte**: Officieel Lindenhoff-recept met wilde spinazie/snijbiet, crème fraîche, dagverse eieren (tip: kwartel- of eendeneieren) en knapperige soldaatjes.
+- **1e Kerstdag Hoofdgerecht**: Gordon Ramsay's Beef Wellington met Spiced Port & Orange Cranberry Sauce (vervangt Ree Wellington).
+- **Boodschappenlijst-standaard**: Altijd 1 enkel ingrediënt per regel (nooit meerdere producten met "&" of "," combineren), géén snij-instructies in de boodschappenlijst, en altijd expliciete eenheden (\`stengels\`, \`tenen\`, \`stuks\`, \`bosjes\`, \`g\`, \`ml\`, \`el\`, \`tl\` — nooit vage \`2×\`). Houd losse niet-menu boodschappen (Hanos afbakbroden, ovensnacks voor tijdens het koken, ontbijtbeleg, San Daniele, pâté, clotted cream, jam, mousserende wijn) bij onder \`extraGroceries\`.
+- **Gang-dosering**: In 6- of 7-gangen diners en het 2e Kerstdag buffet schalen we losse gangen terug via \`portionScale\` (bijv. \`0.75×\`, \`0.6×\`, \`0.5×\`) zodat het volledige basisrecept intact blijft maar er geen overschot wordt ingekocht.`;
+
 export function buildMenuContextMarkdown(
   state: KerstraakState,
   allRecipes: Recipe[],
@@ -7,18 +23,15 @@ export function buildMenuContextMarkdown(
 ): string {
   const recipeMap = new Map<string, Recipe>();
   for (const r of [...allRecipes, ...(state.customRecipes || [])]) {
-    recipeMap.set(r.id, r);
+    if (!recipeMap.has(r.id)) {
+      recipeMap.set(r.id, r);
+    }
   }
 
   const lines: string[] = [
     `# Kerstraak ${state.year} — Live Menu Context`,
     ``,
-    `## Richtlijnen voor 2026`,
-    `- Stijl: Verfijnde Franse basis met Chinese & Zuidoost-Aziatische fusion-invloeden, van gerenommeerde chefs/bronnen (Ottolenghi, Bijdendijk, Lindenhoff, Zilveren Lepel, NFK, Fuchsia Dunlop, etc.).`,
-    `- Minder overdadig, minder zwaar en budgetvriendelijker dan 2025, maar nog steeds feestelijk en bijzonder.`,
-    `- Seizoensgroenten (winter) waar mogelijk.`,
-    `- Dieetwensen: Leonie houdt niet van vis, zeevruchten, slakken of orgaanvlees (maximaal 1–2 gerechten verspreid over kerst is prima, die slaat ze over).`,
-    `- Vast anker: Ies maakt sowieso knolselderijpuree (knospuree) die bij meerdere gangen/maaltijden als bijgerecht terugkomt.`,
+    KERSTRAAK_SHARED_INSTRUCTIONS,
     ``,
     `## Huidig Menu per Maaltijd`,
   ];

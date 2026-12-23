@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { ALL_RECIPES, createDefaultState2026 } from "@/data/recipes";
-import { buildMenuContextMarkdown } from "@/lib/ai-context";
+import {
+  buildMenuContextMarkdown,
+  KERSTRAAK_SHARED_INSTRUCTIONS,
+} from "@/lib/ai-context";
 import { getCourseCoverage, rankRecipesForVotingPool } from "@/lib/scoring";
 import { buildShoppingList } from "@/lib/shopping";
 import { matchesRecipeQuery } from "@/lib/search";
@@ -296,6 +299,7 @@ export async function POST(request: Request) {
         name: "kerstraak-2026",
         version: "1.0.0",
       },
+      instructions: KERSTRAAK_SHARED_INSTRUCTIONS,
     });
   }
 

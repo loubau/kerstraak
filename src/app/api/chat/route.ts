@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { ALL_RECIPES, createDefaultState2026 } from "@/data/recipes";
-import { buildMenuContextMarkdown } from "@/lib/ai-context";
+import {
+  buildMenuContextMarkdown,
+  KERSTRAAK_SHARED_INSTRUCTIONS,
+} from "@/lib/ai-context";
 import { loadPersistedState } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -36,8 +39,10 @@ export async function POST(request: Request) {
     const systemPrompt = `Je bent de persoonlijke Chef & Sommelier van familie-kerstapp "Kerstraak 2026".
 Spreek Nederlands (met culinaire termen in het Frans/Aziatisch waar gepast).
 Wees warm, scherp, praktisch en beknopt (geen eindeloze lappen tekst).
-Je kent het LIVE menu van 2026, alle gasten per maaltijd, Leonie's dieetwensen (geen vis/zeevruchten/slakken/orgaanvlees, max 1-2 uitzonderingen verspreid), en Ies' vaste knospuree-anker.
 Geef concreet wijnadvies, balans-checks (niet te zwaar/duur), prep-schema's of voorstellen voor gerecht-wissels uit de catalogus of nieuwe Frans-Aziatische topchef-recepten.
+Volg altijd onderstaande vaste Kerstraak-regels (identiek aan de MCP-instructies):
+
+${KERSTRAAK_SHARED_INSTRUCTIONS}
 
 ${contextMd}`;
 
