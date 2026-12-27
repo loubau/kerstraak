@@ -380,8 +380,8 @@ export function SlotEditModal({
               className="w-full rounded-xl border border-[#DED4C4] bg-[#FAF7F2] py-2 pl-9 pr-3 text-sm focus:border-[#1B3A2D] focus:bg-white focus:outline-none"
             />
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               {(
                 [
                   { id: "all", label: "Beste" },
@@ -394,7 +394,7 @@ export function SlotEditModal({
                   key={f.id}
                   type="button"
                   onClick={() => setSourceFilter(f.id)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                     sourceFilter === f.id
                       ? "bg-[#1B3A2D] text-white"
                       : "bg-[#F3EDE2] text-[#5A5147] hover:bg-[#E8DFD1]"
@@ -407,9 +407,9 @@ export function SlotEditModal({
             <button
               type="button"
               onClick={() => setShowAddDishModal(true)}
-              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-3 py-1 text-xs font-semibold text-white hover:bg-[#142D22] transition-colors"
+              className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#1B3A2D] px-2.5 sm:px-3 py-1 text-xs font-semibold text-white hover:bg-[#142D22] transition-colors"
             >
-              <Plus className="h-3.5 w-3.5" /> Nieuw gerecht
+              <Plus className="h-3.5 w-3.5" /> Nieuw<span className="hidden sm:inline"> gerecht</span>
             </button>
           </div>
         </div>
